@@ -6,6 +6,11 @@
  */
 require_role(['admin', 'super_admin']);
 
+$_fn_user     = current_user();
+$_fn_role     = $_fn_user['role'];
+$_fn_unit_f   = get_user_unit_filter($_fn_user);  // ['sql'=>..., 'units'=>...]
+$_fn_unit_sql = $_fn_unit_f['sql'];               // e.g. "AND k.unit = 'putra'" or ""
+
 // ── Handle POST ───────────────────────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     $action = $_POST['action'] ?? '';
@@ -94,6 +99,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
         }
         if ($from_mid === $to_mid) {
             flash('error', 'Mapel asal dan mapel tujuan tidak boleh sama.');
+            header('Location: /tools.fix_nilai_orphan'); exit;
+        }
+
+        // Verifikasi kelas yang dipilih berada dalam unit admin ini
+        $kelas_valid  = db_row(
+            "SELECT k.id FROM kelas k WHERE k.id=:kid {$_fn_unit_sql} LIMIT 1",
+            [':kid' => $kelas_id_t]
+        );
+        if (!$kelas_valid) {
+            flash('error', 'Kelas tidak valid atau di luar hak akses unit Anda.');
             header('Location: /tools.fix_nilai_orphan'); exit;
         }
 
@@ -229,6 +244,7 @@ $orphan_rows = db_query(
      LEFT JOIN users u_guru  ON u_guru.id=n.guru_user_id
      WHERE NOT EXISTS (SELECT 1 FROM guru_mapel_kelas gmk
          WHERE gmk.mapel_id=n.mapel_id AND gmk.kelas_id=n.kelas_id AND gmk.tahun_ajaran_id=n.tahun_ajaran_id)
+     {$_fn_unit_sql}
      ORDER BY ta.id DESC, k.nama_kelas, u_siswa.nama_lengkap, m.nama_mapel"
 );
 
@@ -293,10 +309,11 @@ $active_kelas = (int)($_GET['kelas_tab'] ?? array_key_first($kelas_list) ?? 0);
 $tr_ta_list = db_query("SELECT id, nama, semester FROM tahun_ajaran ORDER BY id DESC");
 $tr_kelas_list = []; // akan di-load via AJAX per TA
 $tr_ta_aktif_id = db_row("SELECT id FROM tahun_ajaran WHERE is_aktif=1 ORDER BY id DESC LIMIT 1")['id'] ?? 0;
-// Kelas di TA aktif untuk default
+// Kelas di semua TA (dibatasi unit sesuai profil admin)
 $tr_kelas_all = db_query(
     "SELECT k.id, k.nama_kelas, k.tahun_ajaran_id FROM kelas k
      INNER JOIN tahun_ajaran ta ON ta.id = k.tahun_ajaran_id
+     WHERE 1=1 {$_fn_unit_sql}
      ORDER BY ta.id DESC, k.nama_kelas"
 );
 // mapel per kelas (dari penugasan guru) — semua kelas

@@ -483,7 +483,8 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                     <!-- Jenis -->
                     <div class="form-group mb-0">
                         <label class="form-label">Jenis</label>
-                        <select name="jenis" class="form-control" onchange="this.form.submit()">
+                        <select name="jenis" class="form-control" onchange="this.form.submit()"
+                            style="border-radius: 30px">
                             <?php foreach ($jenis_opts as $jk => $jv): ?>
                             <option value="<?= $jk ?>" <?= $jenis===$jk?'selected':'' ?>><?= $jv ?></option>
                             <?php endforeach; ?>
