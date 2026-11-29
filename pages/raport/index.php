@@ -66,8 +66,8 @@ if ($role === 'siswa') {
     $raport_list = db_query(
         'SELECT n.jenis_raport, n.bulan, n.tahun_ajaran_id,
                 ta.nama as ta_nama, ta.semester,
-                ROUND(AVG(n.nilai_akhir),2) as avg_nilai,
-                COUNT(n.id) as jml_mapel
+                ROUND(AVG(NULLIF(n.nilai_akhir,0)),2) as avg_nilai,
+                COUNT(CASE WHEN n.nilai_akhir > 0 THEN 1 END) as jml_mapel
          FROM nilai n
          LEFT JOIN tahun_ajaran ta ON ta.id = n.tahun_ajaran_id
          LEFT JOIN siswa sv ON sv.user_id = n.siswa_user_id
@@ -322,8 +322,8 @@ if ($kelas_id) {
     }
     $siswa_raport = db_query(
         "SELECT u.id, u.nama_lengkap, s.nis,
-                ROUND(AVG(n.nilai_akhir),2) as avg_nilai,
-                COUNT(n.id) as jml_mapel
+                ROUND(AVG(NULLIF(n.nilai_akhir,0)),2) as avg_nilai,
+                COUNT(CASE WHEN n.nilai_akhir > 0 THEN 1 END) as jml_mapel
          FROM users u
          INNER JOIN siswa s ON s.user_id = u.id
          LEFT JOIN nilai n ON n.siswa_user_id = u.id

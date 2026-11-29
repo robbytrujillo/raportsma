@@ -139,7 +139,7 @@ $bulan_cond_s = '';
 $siswa_params = [':kid'=>$kelas_id,':kid2'=>$kelas_id,':ta'=>$ta_id,':jenis'=>$jenis];
 if (in_array($jenis,['bulanan','sts']) && $bulan) { $bulan_cond_s='AND n.bulan=:bulan'; $siswa_params[':bulan']=$bulan; }
 $siswa_list = db_query(
-    "SELECT u.id,u.nama_lengkap,s.nis,s.nisn,ROUND(AVG(n.nilai_akhir),2) as avg_nilai
+    "SELECT u.id,u.nama_lengkap,s.nis,s.nisn,ROUND(AVG(NULLIF(n.nilai_akhir,0)),2) as avg_nilai
      FROM users u INNER JOIN siswa s ON s.user_id=u.id
      LEFT JOIN nilai n ON n.siswa_user_id=u.id AND n.kelas_id=:kid AND n.tahun_ajaran_id=:ta AND n.jenis_raport=:jenis $bulan_cond_s
      WHERE s.kelas_id=:kid2

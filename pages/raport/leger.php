@@ -144,7 +144,7 @@ if (in_array($jenis, ['bulanan','sts']) && $bulan) {
 }
 $siswa_list = db_query(
     "SELECT u.id, u.nama_lengkap, s.nis, s.nisn,
-            ROUND(AVG(n.nilai_akhir),2) as avg_nilai
+            ROUND(AVG(NULLIF(n.nilai_akhir,0)),2) as avg_nilai
      FROM users u
      INNER JOIN siswa s ON s.user_id = u.id
      LEFT JOIN nilai n ON n.siswa_user_id = u.id
