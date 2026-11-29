@@ -101,24 +101,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     foreach ($siswa_ids as $sid) {
         $sid = (int)$sid;
 
-        $h1   = (float)($_POST["h1_$sid"]    ?? 0);
-        $h2   = (float)($_POST["h2_$sid"]    ?? 0);
-        $h3   = (float)($_POST["h3_$sid"]    ?? 0);
-        $tug  = (float)($_POST["tugas_$sid"] ?? 0);
-        $sts       = (float)($_POST["sts_$sid"]        ?? 0);
-        $kumu_raw  = $_POST["kumulatif_$sid"] ?? '';  // raw string untuk cek apakah benar-benar dikosongkan
-        $kumu      = $kumu_raw !== '' ? (float)$kumu_raw : null; // null = belum diisi
-        $sas       = (float)($_POST["sas_$sid"]        ?? 0);
+        // Baca raw string untuk membedakan "benar-benar kosong/tidak diketik" vs "diketik 0"
+        $h1_raw   = $_POST["h1_$sid"]    ?? '';
+        $h2_raw   = $_POST["h2_$sid"]    ?? '';
+        $h3_raw   = $_POST["h3_$sid"]    ?? '';
+        $tug_raw  = $_POST["tugas_$sid"] ?? '';
+        $sts_raw  = $_POST["sts_$sid"]   ?? '';
+        $kumu_raw = $_POST["kumulatif_$sid"] ?? '';
+        $sas_raw  = $_POST["sas_$sid"]   ?? '';
+
+        $h1   = $h1_raw  !== '' ? (float)$h1_raw  : null;
+        $h2   = $h2_raw  !== '' ? (float)$h2_raw  : null;
+        $h3   = $h3_raw  !== '' ? (float)$h3_raw  : null;
+        $tug  = $tug_raw !== '' ? (float)$tug_raw : null;
+        $sts  = $sts_raw !== '' ? (float)$sts_raw : null;
+        $kumu = $kumu_raw !== '' ? (float)$kumu_raw : null;
+        $sas  = $sas_raw !== '' ? (float)$sas_raw : null;
+
         $desk_siswa = trim($_POST["deskripsi_$sid"] ?? '');
         $catatan    = trim($_POST["catatan_$sid"]   ?? '');
 
+        // Deteksi apakah guru benar-benar mengisi sesuatu untuk siswa ini
+        // Jika semua field komponen kosong (null) dan tidak ada deskripsi/catatan,
+        // skip INSERT baru — tapi tetap UPDATE jika record sudah ada.
+        $ada_isian = ($h1 !== null || $h2 !== null || $h3 !== null || $tug !== null
+                   || $sts !== null || $kumu !== null || $sas !== null
+                   || $desk_siswa !== '' || $catatan !== '');
+
+        $existing_record = db_row(
+            'SELECT id FROM nilai WHERE siswa_user_id=:sid AND mapel_id=:m AND kelas_id=:k
+              AND tahun_ajaran_id=:ta AND jenis_raport=:j
+              AND (bulan=:b OR (bulan IS NULL AND :b2 IS NULL)) LIMIT 1',
+            [':sid'=>$sid,':m'=>$p_mapel,':k'=>$p_kelas,':ta'=>$p_ta,
+             ':j'=>$p_jenis,':b'=>$p_bulan,':b2'=>$p_bulan]
+        );
+
+        // Jika guru tidak mengisi apapun DAN record belum ada → skip, jangan buat row nilai_akhir=0
+        if (!$ada_isian && !$existing_record) continue;
+
+        // Konversi null ke 0 untuk komponen numerik sebelum disimpan ke DB
+        $h1_db  = $h1  ?? 0;
+        $h2_db  = $h2  ?? 0;
+        $h3_db  = $h3  ?? 0;
+        $tug_db = $tug ?? 0;
+        $sts_db = $sts ?? 0;
+        $sas_db = $sas ?? 0;
+
         // Hitung nilai akhir
         if ($p_jenis === 'semester') {
-            $na = round($sas, 2);
+            $na = round($sas_db, 2);
         } elseif ($p_jenis === 'sts') {
             // nilai_akhir = kumulatif jika guru mengisinya (termasuk jika diisi 0)
             // fallback ke sts hanya jika field kumulatif benar-benar kosong/tidak dikirim
-            $na = round($kumu !== null ? $kumu : $sts, 2);
+            $na = round($kumu !== null ? $kumu : $sts_db, 2);
         } else {
             // Gunakan hanya kolom yang diaktifkan guru (checkbox)
             $aktif_nh1   = (int)($_POST['aktif_nh1']   ?? 1);
@@ -128,10 +163,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
 
             // Kumpulkan nilai dari kolom aktif (nilai 0 tetap dihitung; dibagi jumlah kolom aktif)
             $komponen_aktif = [];
-            if ($aktif_nh1)   $komponen_aktif[] = $h1;
-            if ($aktif_nh2)   $komponen_aktif[] = $h2;
-            if ($aktif_nh3)   $komponen_aktif[] = $h3;
-            if ($aktif_tugas) $komponen_aktif[] = $tug;
+            if ($aktif_nh1)   $komponen_aktif[] = $h1_db;
+            if ($aktif_nh2)   $komponen_aktif[] = $h2_db;
+            if ($aktif_nh3)   $komponen_aktif[] = $h3_db;
+            if ($aktif_tugas) $komponen_aktif[] = $tug_db;
 
             $na = count($komponen_aktif) > 0
                 ? round(array_sum($komponen_aktif) / count($komponen_aktif), 2)
@@ -189,8 +224,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
                 catatan         = VALUES(catatan)',
             [':sid'=>$sid, ':m'=>$p_mapel, ':k'=>$p_kelas, ':ta'=>$p_ta,
              ':guru'=>$user['id'], ':j'=>$p_jenis, ':b'=>$p_bulan,
-             ':h1'=>$h1,':h2'=>$h2,':h3'=>$h3,':tug'=>$tug,
-             ':sts'=>$sts,':kumu'=>$kumu,':sas'=>$sas,
+             ':h1'=>$h1_db,':h2'=>$h2_db,':h3'=>$h3_db,':tug'=>$tug_db,
+             ':sts'=>$sts_db,':kumu'=>$kumu,':sas'=>$sas_db,
              ':na'=>$na, ':pred'=>$pred, ':desk'=>$desk_siswa, ':cat'=>$catatan]
         );
     }

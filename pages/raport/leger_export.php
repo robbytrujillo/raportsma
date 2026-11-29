@@ -139,7 +139,7 @@ $bulan_cond_s = '';
 $siswa_params = [':kid'=>$kelas_id,':kid2'=>$kelas_id,':ta'=>$ta_id,':jenis'=>$jenis];
 if (in_array($jenis,['bulanan','sts']) && $bulan) { $bulan_cond_s='AND n.bulan=:bulan'; $siswa_params[':bulan']=$bulan; }
 $siswa_list = db_query(
-    "SELECT u.id,u.nama_lengkap,s.nis,s.nisn,ROUND(AVG(NULLIF(n.nilai_akhir,0)),2) as avg_nilai
+    "SELECT u.id,u.nama_lengkap,s.nis,s.nisn,ROUND(AVG(n.nilai_akhir),2) as avg_nilai
      FROM users u INNER JOIN siswa s ON s.user_id=u.id
      LEFT JOIN nilai n ON n.siswa_user_id=u.id AND n.kelas_id=:kid AND n.tahun_ajaran_id=:ta AND n.jenis_raport=:jenis $bulan_cond_s
      WHERE s.kelas_id=:kid2
@@ -172,7 +172,7 @@ foreach ($siswa_list as $i => $s) {
         $has_record = array_key_exists($m['id'], $sn);
         $v = $has_record ? $sn[$m['id']] : null;
         $nilai_per_mapel[$m['id']] = ['val' => $v, 'has' => $has_record];
-        if ($has_record && $v > 0) { $total_val += $v; $jml++; }
+        if ($has_record) { $total_val += $v; $jml++; }
     }
     $rata  = $jml > 0 ? round($total_val / $jml, 1) : 0;
     $total = round($total_val, 1);

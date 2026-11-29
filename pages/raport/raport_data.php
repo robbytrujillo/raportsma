@@ -192,7 +192,7 @@ if ($kelas_unit === 'putri') {
 // Peringkat kelas — gunakan n.kelas_id (historis, bukan siswa.kelas_id sekarang)
 // agar peringkat tetap akurat meski siswa sudah naik kelas.
 $rank_data = db_query(
-    'SELECT n.siswa_user_id as user_id, ROUND(AVG(NULLIF(n.nilai_akhir,0)),2) as avg
+    'SELECT n.siswa_user_id as user_id, ROUND(AVG(n.nilai_akhir),2) as avg
      FROM nilai n
      WHERE n.kelas_id = :kid AND n.tahun_ajaran_id = :ta AND n.jenis_raport = :jenis
      GROUP BY n.siswa_user_id ORDER BY avg DESC',
@@ -205,9 +205,11 @@ foreach ($rank_data as $i => $r) {
     if ($r['user_id'] == $siswa_uid) { $peringkat = $i + 1; break; }
 }
 
-// Rata-rata nilai — hanya dari baris yang sudah diisi guru (id !== null) DAN nilai_akhir > 0.
-// Baris dengan nilai 0 tidak ikut dihitung agar rata-rata tidak terdistorsi.
-$nilai_terisi = array_filter($nilai_list, fn($r) => $r['id'] !== null && (float)$r['nilai_akhir'] > 0);
+// Rata-rata nilai — hanya dari baris yang sudah benar-benar diisi guru (id !== null).
+// Baris placeholder dari penugasan (id = null) tidak ikut dihitung agar rata-rata
+// tidak terdistorsi oleh mapel yang belum diinput nilainya sama sekali.
+// Nilai 0 yang sengaja diinput guru tetap ikut dihitung.
+$nilai_terisi = array_filter($nilai_list, fn($r) => $r['id'] !== null);
 $avg_nilai = count($nilai_terisi) > 0
     ? round(array_sum(array_column($nilai_terisi, 'nilai_akhir')) / count($nilai_terisi), 2)
     : 0;

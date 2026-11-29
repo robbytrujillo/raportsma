@@ -144,7 +144,7 @@ if (in_array($jenis, ['bulanan','sts']) && $bulan) {
 }
 $siswa_list = db_query(
     "SELECT u.id, u.nama_lengkap, s.nis, s.nisn,
-            ROUND(AVG(NULLIF(n.nilai_akhir,0)),2) as avg_nilai
+            ROUND(AVG(n.nilai_akhir),2) as avg_nilai
      FROM users u
      INNER JOIN siswa s ON s.user_id = u.id
      LEFT JOIN nilai n ON n.siswa_user_id = u.id
@@ -843,13 +843,13 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
             $peringkat   = $rank_map[$sid] ?? ($i + 1);
             $siswa_nilai = $nilai_map[$sid] ?? [];
 
-            // Rata-rata hanya dari mapel yang sudah diinput (record ada di DB, nilai > 0)
+            // Rata-rata dari semua mapel yang sudah diinput (record ada di DB), termasuk nilai = 0
             $total_val   = 0;
             $jml_mapel   = 0;
             foreach ($mapel_list as $m) {
                 $has_record = array_key_exists($m['id'], $siswa_nilai);
                 $v = $has_record ? $siswa_nilai[$m['id']] : null;
-                if ($has_record && $v > 0) { $total_val += $v; $jml_mapel++; }
+                if ($has_record) { $total_val += $v; $jml_mapel++; }
             }
             $rata  = $jml_mapel > 0 ? round($total_val / $jml_mapel, 1) : 0;
             $total = round($total_val, 1);
@@ -876,7 +876,7 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
                     <?php endforeach; ?>
                 </tbody>
                 <?php
-                // ── Hitung rata-rata per mapel (dari semua siswa yang punya nilai > 0) ───
+                // ── Hitung rata-rata per mapel (dari semua siswa yang punya record, termasuk nilai 0) ───
                 $avg_per_mapel = [];          // mapel_id => avg
                 $avg_total_sum = 0;           // jumlah rata-rata per siswa
                 $avg_total_cnt = 0;           // jumlah siswa dengan nilai
@@ -884,7 +884,7 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
                     $sum = 0; $cnt = 0;
                     foreach ($siswa_list as $s) {
                         $sv = $nilai_map[(int)$s['id']][$m['id']] ?? null;
-                        if ($sv !== null && $sv > 0) { $sum += $sv; $cnt++; }
+                        if ($sv !== null) { $sum += $sv; $cnt++; }
                     }
                     $avg_per_mapel[$m['id']] = $cnt > 0 ? round($sum / $cnt, 1) : null;
                 }
@@ -893,7 +893,7 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
                     $sv_total = 0; $sv_cnt = 0;
                     foreach ($mapel_list as $m) {
                         $sv = $nilai_map[(int)$s['id']][$m['id']] ?? null;
-                        if ($sv !== null && $sv > 0) { $sv_total += $sv; $sv_cnt++; }
+                        if ($sv !== null) { $sv_total += $sv; $sv_cnt++; }
                     }
                     if ($sv_cnt > 0) { $avg_total_sum += round($sv_total / $sv_cnt, 1); $avg_total_cnt++; }
                 }
