@@ -71,9 +71,16 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
               ? db_row('SELECT status FROM guru WHERE user_id = :id', [':id'=>$user['id']])
               : null;
           $_role_labels = ['siswa'=>'Murid','super_admin'=>'Super Admin','admin'=>'Admin','kepala_sekolah'=>'Kepala Sekolah','wali_kelas'=>'Wali Kelas','guru'=>'Guru'];
+          // Tampilkan label lebih deskriptif berdasarkan status guru
           $status_label = $guru_det
-              ? str_replace('_',' ', ucfirst($guru_det['status']))
+              ? match($guru_det['status']) {
+                    'wali_kelas'   => 'Wali Kelas',
+                    'koordinator'  => 'Koordinator Eskul',
+                    default        => 'Guru',
+                }
               : ($_role_labels[$role] ?? str_replace('_',' ', ucfirst($role)));
+          // Status guru tersimpan untuk dipakai di menu sidebar
+          $sb_guru_status = $guru_det['status'] ?? 'guru';
         ?>
         <div class="text-xs capitalize" style="color:#9ca3af"><?= e($status_label) ?></div>
       </div>
@@ -93,7 +100,9 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
     </a>
 
     <?php if (in_array($role, ['super_admin','admin','kepala_sekolah','wali_kelas','guru'])): ?>
-    <!-- ── Akademik ─────────────────── -->
+    <!-- ═══════════════════════════════════════════
+         SECTION AKADEMIK — ditampilkan sesuai role
+         ═══════════════════════════════════════════ -->
     <?php $isAdminRole = in_array($role, ['super_admin','admin']); ?>
     <div class="sidebar-section-title<?= $isAdminRole ? ' sb-accordion-title' : '' ?>"
          <?= $isAdminRole ? 'data-group="akademik" data-open="1"' : '' ?>>
@@ -107,13 +116,14 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
     </div>
     <div class="sb-group" data-group="akademik">
 
+    <!-- ── INPUT NILAI MAPEL (admin, guru, wali_kelas) ── -->
     <?php if (in_array($role, ['super_admin','admin','wali_kelas','guru'])): ?>
     <a href="/nilai.bulk" data-page="nilai.bulk,nilai">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
       </svg>
-      <span class="sidebar-nav-label">Input Nilai</span>
-      <span class="sidebar-tooltip">Input Nilai</span>
+      <span class="sidebar-nav-label">Input Nilai Mapel</span>
+      <span class="sidebar-tooltip">Input Nilai Mapel</span>
     </a>
     <a href="/absensi" data-page="absensi">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -126,7 +136,13 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
     </a>
     <?php endif; ?>
 
+    <!-- ── MENU KHUSUS WALI KELAS ──────────────────────────────────
+         Wali kelas: input nilai mapel ✓ | input kokurikuler ✓ | lihat eskul (read-only) ✓
+    ────────────────────────────────────────────────────────────── -->
     <?php if ($role === 'wali_kelas'): ?>
+    <div class="sidebar-section-title" style="font-size:.68rem;color:#f97316;margin-top:6px;padding-left:14px;letter-spacing:.05em">
+      WALI KELAS
+    </div>
     <a href="/siswa" data-page="siswa">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
@@ -136,8 +152,64 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       <span class="sidebar-nav-label">Murid Kelas Saya</span>
       <span class="sidebar-tooltip">Murid Kelas Saya</span>
     </a>
+    <a href="/kokurikuler.bulk" data-page="kokurikuler.bulk">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <path d="M3 9h18M9 3v18"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Kokurikuler</span>
+      <span class="sidebar-tooltip">Input Kokurikuler</span>
+    </a>
+    <a href="/ekstrakurikuler.bulk" data-page="ekstrakurikuler.bulk">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+      </svg>
+      <span class="sidebar-nav-label">Lihat Nilai Eskul</span>
+      <span class="sidebar-tooltip">Lihat Nilai Eskul</span>
+    </a>
     <?php endif; ?>
 
+    <!-- ── MENU KOORDINATOR ESKUL ───────────────────────────────────
+         Koordinator: input nilai mapel ✓ | input eskul ✓ | kokurikuler ✗
+    ────────────────────────────────────────────────────────────── -->
+    <?php if ($role === 'guru' && $sb_guru_status === 'koordinator'): ?>
+    <div class="sidebar-section-title" style="font-size:.68rem;color:#0891b2;margin-top:6px;padding-left:14px;letter-spacing:.05em">
+      KOORDINATOR ESKUL
+    </div>
+    <a href="/ekstrakurikuler.bulk" data-page="ekstrakurikuler.bulk">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="6"/>
+        <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Nilai Eskul</span>
+      <span class="sidebar-tooltip">Input Nilai Eskul</span>
+    </a>
+    <?php endif; ?>
+    <!-- Guru biasa (non-koordinator, bukan wali_kelas): tidak tampil menu eskul/kokurikuler -->
+
+    <!-- ── ADMIN/SUPER_ADMIN: Fungsi penuh ──────────────────────────
+         Admin: input kokurikuler ✓ | input eskul ✓
+    ────────────────────────────────────────────────────────────── -->
+    <?php if (in_array($role, ['super_admin','admin'])): ?>
+    <a href="/kokurikuler.bulk" data-page="kokurikuler.bulk">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <path d="M3 9h18M9 3v18"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Kokurikuler</span>
+      <span class="sidebar-tooltip">Input Kokurikuler</span>
+    </a>
+    <a href="/ekstrakurikuler.bulk" data-page="ekstrakurikuler.bulk">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <circle cx="12" cy="8" r="6"/>
+        <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Eskul</span>
+      <span class="sidebar-tooltip">Input Eskul</span>
+    </a>
+    <?php endif; ?>
+
+    <!-- ── KEPALA SEKOLAH ── -->
     <?php if ($role === 'kepala_sekolah'): ?>
     <a href="/nilai" data-page="nilai">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -148,6 +220,7 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
     </a>
     <?php endif; ?>
 
+    <!-- ── RAPOR ── -->
     <a href="/raport" data-page="raport">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>

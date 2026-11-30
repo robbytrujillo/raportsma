@@ -91,6 +91,12 @@ $routes = [
     'nilai.bulk'      => 'pages/nilai/bulk.php',
     'nilai.import'    => 'pages/nilai/import.php',
 
+    // Kokurikuler
+    'kokurikuler.bulk'    => 'pages/kokurikuler/bulk.php',
+
+    // Ekstrakurikuler
+    'ekstrakurikuler.bulk'=> 'pages/ekstrakurikuler/bulk.php',
+
     // Raport
     'raport'              => 'pages/raport/index.php',
     'raport.view'         => 'pages/raport/view.php',

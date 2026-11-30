@@ -434,34 +434,64 @@ if ($kelas_id && !empty($siswa_raport)) {
     }
 
     // 2. Ambil semua nilai per-siswa per-mapel sekaligus
+    // Untuk ASTS: ambil juga nilai_sts dan nilai_kumulatif
     $bc_nilai_rows = db_query(
-        "SELECT n.siswa_user_id, n.mapel_id, n.nilai_akhir, n.predikat
+        "SELECT n.siswa_user_id, n.mapel_id, n.nilai_akhir, n.nilai_sts, n.nilai_kumulatif, n.predikat
          FROM nilai n
          WHERE n.kelas_id = :kid AND n.tahun_ajaran_id = :ta AND n.jenis_raport = :jenis
            $bc_bulan_cond",
         $bc_params
     );
     // Index: [siswa_user_id][mapel_id] = nilai_akhir
-    $bc_nilai_idx = [];
+    // Untuk ASTS: juga simpan sts dan kumu
+    $bc_nilai_idx      = [];  // nilai_akhir (default / kumulatif untuk ASTS)
+    $bc_nilai_idx_sts  = [];  // nilai_sts (hanya ASTS)
+    $bc_nilai_idx_kumu = [];  // nilai_kumulatif (hanya ASTS)
+    $bc_is_sts = ($jenis === 'sts');
     foreach ($bc_nilai_rows as $bv) {
-        $bc_nilai_idx[(int)$bv['siswa_user_id']][(int)$bv['mapel_id']] = (float)$bv['nilai_akhir'];
+        $uid = (int)$bv['siswa_user_id'];
+        $mid = (int)$bv['mapel_id'];
+        $bc_nilai_idx[$uid][$mid]      = (float)$bv['nilai_akhir'];
+        if ($bc_is_sts) {
+            $bc_nilai_idx_sts[$uid][$mid]  = (float)$bv['nilai_sts'];
+            $bc_nilai_idx_kumu[$uid][$mid] = (float)$bv['nilai_kumulatif'];
+        }
     }
 
     // 3. Susun data per siswa
+    // avg = rata kumulatif (ASTS) atau nilai_akhir (lainnya) — konsisten dengan leger
+    // avg_sts = rata nilai_sts (hanya ASTS, untuk toggle bell curve)
     foreach ($siswa_raport as $sr) {
         $uid = (int)$sr['id'];
         $avg = $sr['avg_nilai'] !== null ? (float)$sr['avg_nilai'] : null;
         $by_mapel = [];
+        $avg_sts  = null;
         foreach ($bc_data['mapel_list'] as $bm) {
             $mid = $bm['id'];
-            $by_mapel[$mid] = isset($bc_nilai_idx[$uid][$mid]) ? $bc_nilai_idx[$uid][$mid] : null;
+            if ($bc_is_sts) {
+                // simpan keduanya: nilai_kumulatif (default) dan nilai_sts
+                $by_mapel[$mid]            = isset($bc_nilai_idx_kumu[$uid][$mid]) ? $bc_nilai_idx_kumu[$uid][$mid] : null;
+                $by_mapel['sts_' . $mid]   = isset($bc_nilai_idx_sts[$uid][$mid])  ? $bc_nilai_idx_sts[$uid][$mid]  : null;
+            } else {
+                $by_mapel[$mid] = isset($bc_nilai_idx[$uid][$mid]) ? $bc_nilai_idx[$uid][$mid] : null;
+            }
+        }
+        // Rata-rata ASTS dari nilai_sts (untuk toggle)
+        if ($bc_is_sts) {
+            $sts_vals = array_filter(
+                array_map(fn($m) => $bc_nilai_idx_sts[$uid][$m['id']] ?? null, $bc_data['mapel_list']),
+                fn($v) => $v !== null
+            );
+            $avg_sts = count($sts_vals) > 0 ? round(array_sum($sts_vals) / count($sts_vals), 2) : null;
         }
         $bc_data['siswa'][] = [
             'nama'     => $sr['nama_lengkap'],
-            'avg'      => $avg,
+            'avg'      => $avg,       // kumulatif (ASTS) atau nilai_akhir
+            'avg_sts'  => $avg_sts,   // rata nilai_sts, hanya terisi jika ASTS
             'by_mapel' => $by_mapel,
         ];
     }
+    $bc_data['is_sts'] = $bc_is_sts;
 }
 // bc_siswa_data masih dipakai sebagai penjaga kondisi PHP endif
 $bc_siswa_data = $bc_data['siswa'];
@@ -972,9 +1002,9 @@ if ($kelas_id) {
         <div id="bcStats" style="display:flex;gap:8px;padding:10px 20px;flex-wrap:wrap;
             background:#f0f9ff;border-bottom:1px solid #e0f2fe;flex-shrink:0"></div>
 
-        <!-- Filter mapel -->
+        <!-- Filter mapel + toggle ASTS/Kumulatif -->
         <div style="padding:8px 20px;border-bottom:1px solid #f3f4f6;
-            display:flex;align-items:center;gap:10px;flex-shrink:0;background:#fafafa">
+            display:flex;align-items:center;gap:10px;flex-shrink:0;background:#fafafa;flex-wrap:wrap">
             <span style="font-size:.75rem;color:#57606a;white-space:nowrap;font-weight:600">Tampilkan:</span>
             <select id="bcMapelFilter" onchange="renderBellCurve()"
                 style="font-size:.75rem;padding:5px 10px;border:1px solid #e5e7eb;
@@ -984,6 +1014,21 @@ if ($kelas_id) {
                 <option value="<?= $bm['id'] ?>"><?= e($bm['nama']) ?></option>
                 <?php endforeach; ?>
             </select>
+            <?php if (!empty($bc_data['is_sts'])): ?>
+            <!-- Toggle ASTS / Kumulatif — hanya tampil untuk jenis ASTS -->
+            <div style="display:inline-flex;border:1px solid #d1d5db;border-radius:6px;overflow:hidden;flex-shrink:0">
+                <button id="bcBtnKumu" onclick="bcSetStsMode('kumu')"
+                    style="padding:4px 11px;font-size:.73rem;font-weight:700;
+                    background:#0369a1;color:#fff;border:none;cursor:pointer">
+                    Kumulatif
+                </button>
+                <button id="bcBtnSts" onclick="bcSetStsMode('sts')"
+                    style="padding:4px 11px;font-size:.73rem;font-weight:600;
+                    background:#f1f5f9;color:#374151;border:none;cursor:pointer">
+                    ASTS
+                </button>
+            </div>
+            <?php endif; ?>
             <span id="bcJumlah" style="font-size:.72rem;color:#9ca3af;white-space:nowrap"></span>
         </div>
 
@@ -1213,8 +1258,10 @@ function alertPilihBulan() {
 }
 
 /* ── Data Bell Curve dari PHP ─────────────────────────────────────── */
-const BC_DATA  = <?= json_encode($bc_data) ?>;
-const BC_KRIT  = { A: <?= $bc_krit_a ?>, B: <?= $bc_krit_b ?>, C: <?= $bc_krit_c ?> };
+const BC_DATA    = <?= json_encode($bc_data) ?>;
+const BC_KRIT    = { A: <?= $bc_krit_a ?>, B: <?= $bc_krit_b ?>, C: <?= $bc_krit_c ?> };
+const BC_IS_STS  = <?= !empty($bc_data['is_sts']) ? 'true' : 'false' ?>;
+let   _BC_STS_MODE = 'kumu'; // 'kumu' | 'sts'
 
 /* ── Overlay click tutup ──────────────────────────────────────────── */
 document.addEventListener('click', function(e) {
@@ -1259,14 +1306,37 @@ function bcPdf(x, mean, stdev) {
     return Math.exp(-0.5*((x-mean)/stdev)**2) / (stdev*Math.sqrt(2*Math.PI));
 }
 
+/* Toggle ASTS / Kumulatif di Bell Curve */
+function bcSetStsMode(mode) {
+    if (!BC_IS_STS) return;
+    _BC_STS_MODE = mode;
+    const isKumu = (mode === 'kumu');
+    const btnK = document.getElementById('bcBtnKumu');
+    const btnS = document.getElementById('bcBtnSts');
+    if (btnK && btnS) {
+        if (isKumu) {
+            btnK.style.background = '#0369a1'; btnK.style.color = '#fff'; btnK.style.fontWeight = '700';
+            btnS.style.background = '#f1f5f9'; btnS.style.color = '#374151'; btnS.style.fontWeight = '600';
+        } else {
+            btnS.style.background = '#0369a1'; btnS.style.color = '#fff'; btnS.style.fontWeight = '700';
+            btnK.style.background = '#f1f5f9'; btnK.style.color = '#374151'; btnK.style.fontWeight = '600';
+        }
+    }
+    renderBellCurve();
+}
+
 /* Ambil nilai per-siswa berdasarkan filter mapel ('' = rata semua mapel) */
 function bcKumpulkan(mapelId) {
+    const useSts = BC_IS_STS && (_BC_STS_MODE === 'sts');
     return BC_DATA.siswa.map(s => {
         let na;
         if (mapelId === '') {
-            na = s.avg;                        // rata-rata semua mapel
+            // rata-rata semua mapel — baca avg_sts atau avg tergantung mode
+            na = useSts ? s.avg_sts : s.avg;
         } else {
-            const v = s.by_mapel[mapelId];
+            // per-mapel: kunci 'sts_<id>' untuk ASTS mode, angka biasa untuk kumulatif/lainnya
+            const key = useSts ? ('sts_' + mapelId) : mapelId;
+            const v   = s.by_mapel[key];
             na = (v !== undefined && v !== null) ? v : null;
         }
         // hitung predikat

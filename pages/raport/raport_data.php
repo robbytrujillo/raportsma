@@ -205,11 +205,20 @@ foreach ($rank_data as $i => $r) {
     if ($r['user_id'] == $siswa_uid) { $peringkat = $i + 1; break; }
 }
 
-// Rata-rata nilai — hanya dari baris yang sudah benar-benar diisi guru (id !== null).
-// Baris placeholder dari penugasan (id = null) tidak ikut dihitung agar rata-rata
-// tidak terdistorsi oleh mapel yang belum diinput nilainya sama sekali.
+// Rata-rata nilai — hanya dari baris yang sudah diisi guru (id !== null).
+// Untuk ASTS: avg_nilai = avg(kumulatif), avg_nilai_sts = avg(nilai_sts) untuk perbandingan.
 // Nilai 0 yang sengaja diinput guru tetap ikut dihitung.
-$nilai_terisi = array_filter($nilai_list, fn($r) => $r['id'] !== null);
-$avg_nilai = count($nilai_terisi) > 0
-    ? round(array_sum(array_column($nilai_terisi, 'nilai_akhir')) / count($nilai_terisi), 2)
-    : 0;
+$nilai_terisi  = array_filter($nilai_list, fn($r) => $r['id'] !== null);
+$avg_nilai_sts = 0; // hanya terpakai untuk jenis sts
+if ($jenis === 'sts') {
+    $avg_nilai = count($nilai_terisi) > 0
+        ? round(array_sum(array_column($nilai_terisi, 'nilai_kumulatif')) / count($nilai_terisi), 2)
+        : 0;
+    $avg_nilai_sts = count($nilai_terisi) > 0
+        ? round(array_sum(array_column($nilai_terisi, 'nilai_sts')) / count($nilai_terisi), 2)
+        : 0;
+} else {
+    $avg_nilai = count($nilai_terisi) > 0
+        ? round(array_sum(array_column($nilai_terisi, 'nilai_akhir')) / count($nilai_terisi), 2)
+        : 0;
+}

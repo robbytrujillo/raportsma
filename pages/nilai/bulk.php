@@ -287,27 +287,33 @@ if (in_array($role, ['admin','super_admin','kepala_sekolah'])) {
 }
 
 // Mapel sesuai kelas & hak akses
+// Logika is_semester:
+//   jenis = semester → tampilkan SEMUA mapel (termasuk is_semester=1)
+//   jenis = bulanan/sts → sembunyikan mapel is_semester=1
 $mapel_list = [];
 if ($kelas_id) {
+    // Filter is_semester: jika bukan semester, jangan tampilkan mapel khusus semester
+    $ism_filter = ($jenis !== 'semester') ? ' AND m.is_semester = 0' : '';
+
     if (in_array($role, ['admin','super_admin'])) {
         $mapel_list = db_query(
-            'SELECT DISTINCT m.* FROM mapel m
+            "SELECT DISTINCT m.* FROM mapel m
              INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
-             WHERE gmk.kelas_id=:kid ORDER BY m.urutan, m.nama_mapel',
+             WHERE gmk.kelas_id=:kid {$ism_filter} ORDER BY m.urutan, m.nama_mapel",
             [':kid'=>$kelas_id]
         );
     } elseif ($guru_status === 'wali_kelas' && in_array($kelas_id, $wali_kelas_ids)) {
         $mapel_list = db_query(
-            'SELECT DISTINCT m.* FROM mapel m
+            "SELECT DISTINCT m.* FROM mapel m
              INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
-             WHERE gmk.kelas_id=:kid ORDER BY m.urutan, m.nama_mapel',
+             WHERE gmk.kelas_id=:kid {$ism_filter} ORDER BY m.urutan, m.nama_mapel",
             [':kid'=>$kelas_id]
         );
     } else {
         $mapel_list = db_query(
-            'SELECT DISTINCT m.* FROM mapel m
+            "SELECT DISTINCT m.* FROM mapel m
              INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
-             WHERE gmk.guru_user_id=:uid AND gmk.kelas_id=:kid ORDER BY m.urutan, m.nama_mapel',
+             WHERE gmk.guru_user_id=:uid AND gmk.kelas_id=:kid {$ism_filter} ORDER BY m.urutan, m.nama_mapel",
             [':uid'=>$user['id'],':kid'=>$kelas_id]
         );
     }
@@ -730,13 +736,15 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     <th style="width:68px">Tugas</th>
                                     <?php elseif ($jenis === 'sts'): ?>
                                     <th style="width:82px">ASTS</th>
-                                    <th style="width:82px">Kumulatif</th>
+                                    <th style="width:100px;background:#f0f9ff;color:#0369a1;font-weight:700">Kumulatif</th>
                                     <?php else: ?>
                                     <th style="width:90px">Nilai SAS</th>
                                     <?php endif; ?>
+                                    <?php if ($jenis !== 'sts'): ?>
                                     <th style="width:72px">
                                         <span class="text-orange-600">Nilai</span>
                                     </th>
+                                    <?php endif; ?>
                                     <th style="width:42px">Pred.</th>
                                     <th style="width:44px" title="Aksi">
                                         <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"
@@ -826,7 +834,8 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     </td>
                                     <?php endif; ?>
 
-                                    <!-- Nilai Akhir (readonly, dihitung JS) -->
+                                    <!-- Nilai Akhir (readonly, dihitung JS) — disembunyikan untuk ASTS -->
+                                    <?php if ($jenis !== 'sts'): ?>
                                     <td>
                                         <input type="number" id="na_<?= $s['id'] ?>"
                                             value="<?= $nv !== null ? $na : '' ?>"
@@ -834,6 +843,11 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                             style="padding:4px 2px;font-size:.85rem;background:#fff7ed;border-color:#fed7aa"
                                             readonly tabindex="-1">
                                     </td>
+                                    <?php else: ?>
+                                    <!-- ASTS: input na_ tersembunyi untuk JS hitungBaris tetap bekerja -->
+                                    <input type="hidden" id="na_<?= $s['id'] ?>"
+                                        value="<?= $nv !== null ? $na : '' ?>">
+                                    <?php endif; ?>
 
                                     <!-- Predikat -->
                                     <td class="text-center">
@@ -1143,8 +1157,8 @@ function hitungBaris(sid, isInit = false) {
     } else if (JENIS === 'sts') {
         const stsVal = parseFloat(document.querySelector(`[name="sts_${sid}"]`)?.value) || 0;
         const kumuRaw = document.querySelector(`[name="kumulatif_${sid}"]`)?.value ?? '';
-        // nilai_akhir = kumulatif jika guru mengisi field (termasuk jika diisi 0),
-        // fallback ke sts hanya jika field kumulatif benar-benar kosong/tidak diisi
+        // Predikat & nilai_akhir didasarkan pada Kumulatif.
+        // Jika kumulatif belum diisi, fallback ke ASTS.
         na = kumuRaw.trim() !== '' ? (parseFloat(kumuRaw) || 0) : stsVal;
     } else {
         na = parseFloat(document.querySelector(`[name="sas_${sid}"]`)?.value) || 0;
@@ -1195,19 +1209,24 @@ function hitungBaris(sid, isInit = false) {
 }
 
 /**
- * Hitung rata-rata kelas dari semua nilai akhir
+ * Hitung rata-rata kelas.
+ * - Bulanan/Semester: dari kolom nilai akhir (na_)
+ * - ASTS: dari kolom kumulatif (lebih representatif, sesuai dasar predikat)
  */
 function hitungRataKelas() {
-    const inputs = document.querySelectorAll('[id^="na_"]');
-    let sum = 0,
-        count = 0;
-    inputs.forEach(el => {
-        const v = parseFloat(el.value);
-        if (!isNaN(v) && v > 0) {
-            sum += v;
-            count++;
-        }
-    });
+    let sum = 0, count = 0;
+    if (JENIS === 'sts') {
+        document.querySelectorAll('[name^="kumulatif_"]').forEach(el => {
+            if (el.value.trim() === '') return;
+            const v = parseFloat(el.value);
+            if (!isNaN(v)) { sum += v; count++; }
+        });
+    } else {
+        document.querySelectorAll('[id^="na_"]').forEach(el => {
+            const v = parseFloat(el.value);
+            if (!isNaN(v) && v > 0) { sum += v; count++; }
+        });
+    }
     const rataEl = document.getElementById('rataKelas');
     if (rataEl) rataEl.textContent = count > 0 ? (sum / count).toFixed(2) : '-';
 }

@@ -212,6 +212,103 @@ function run_auto_migrations(): void {
         LEFT JOIN guru g ON g.user_id = u.id
         WHERE u.role = 'admin' AND g.id IS NULL");
 
+
+    // v13: tabel kokurikuler_mapel — nilai komponen kokurikuler (kewargaan, argumentasi, dll)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS kokurikuler_mapel (
+        id              INT AUTO_INCREMENT PRIMARY KEY,
+        siswa_user_id   INT NOT NULL,
+        kelas_id        INT NOT NULL,
+        tahun_ajaran_id INT NOT NULL,
+        kewargaan       DECIMAL(5,2) DEFAULT NULL,
+        argumentasi     DECIMAL(5,2) DEFAULT NULL,
+        tanggung_jawab  DECIMAL(5,2) DEFAULT NULL,
+        menulis         DECIMAL(5,2) DEFAULT NULL,
+        nilai_akhir     DECIMAL(5,2) DEFAULT NULL,
+        predikat        VARCHAR(20) DEFAULT NULL,
+        updated_by      INT DEFAULT NULL,
+        updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uk_kokm (siswa_user_id, kelas_id, tahun_ajaran_id),
+        FOREIGN KEY (siswa_user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (kelas_id) REFERENCES kelas(id) ON DELETE CASCADE,
+        FOREIGN KEY (tahun_ajaran_id) REFERENCES tahun_ajaran(id) ON DELETE CASCADE,
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // v13: tabel kokurikuler — data prestasi & catatan wali kelas per siswa
+    $pdo->exec("CREATE TABLE IF NOT EXISTS kokurikuler (
+        id              INT AUTO_INCREMENT PRIMARY KEY,
+        siswa_user_id   INT NOT NULL,
+        kelas_id        INT NOT NULL,
+        tahun_ajaran_id INT NOT NULL,
+        prestasi_1      VARCHAR(255) DEFAULT NULL,
+        ket_1           TEXT DEFAULT NULL,
+        prestasi_2      VARCHAR(255) DEFAULT NULL,
+        ket_2           TEXT DEFAULT NULL,
+        prestasi_3      VARCHAR(255) DEFAULT NULL,
+        ket_3           TEXT DEFAULT NULL,
+        prestasi_4      VARCHAR(255) DEFAULT NULL,
+        ket_4           TEXT DEFAULT NULL,
+        prestasi_5      VARCHAR(255) DEFAULT NULL,
+        ket_5           TEXT DEFAULT NULL,
+        catatan_wali    TEXT DEFAULT NULL,
+        sikap_spiritual ENUM('SANGAT BAIK','BAIK','CUKUP','KURANG') DEFAULT NULL,
+        sikap_sosial    ENUM('SANGAT BAIK','BAIK','CUKUP','KURANG') DEFAULT NULL,
+        updated_by      INT DEFAULT NULL,
+        updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uk_kok (siswa_user_id, kelas_id, tahun_ajaran_id),
+        FOREIGN KEY (siswa_user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (kelas_id) REFERENCES kelas(id) ON DELETE CASCADE,
+        FOREIGN KEY (tahun_ajaran_id) REFERENCES tahun_ajaran(id) ON DELETE CASCADE,
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    // v13: tabel ekstrakurikuler — nilai eskul wajib, pilihan, tambahan per siswa
+    $pdo->exec("CREATE TABLE IF NOT EXISTS ekstrakurikuler (
+        id              INT AUTO_INCREMENT PRIMARY KEY,
+        siswa_user_id   INT NOT NULL,
+        kelas_id        INT NOT NULL,
+        tahun_ajaran_id INT NOT NULL,
+        eskul_wajib       VARCHAR(150) DEFAULT NULL,
+        nilai_wajib       DECIMAL(5,2) DEFAULT NULL,
+        predikat_wajib    VARCHAR(20)  DEFAULT NULL,
+        deskripsi_wajib   TEXT DEFAULT NULL,
+        eskul_pilihan     VARCHAR(150) DEFAULT NULL,
+        nilai_pilihan     DECIMAL(5,2) DEFAULT NULL,
+        predikat_pilihan  VARCHAR(20)  DEFAULT NULL,
+        deskripsi_pilihan TEXT DEFAULT NULL,
+        eskul_tambahan    VARCHAR(150) DEFAULT NULL,
+        nilai_tambahan    DECIMAL(5,2) DEFAULT NULL,
+        predikat_tambahan VARCHAR(20)  DEFAULT NULL,
+        deskripsi_tambahan TEXT DEFAULT NULL,
+        updated_by      INT DEFAULT NULL,
+        updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        created_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uk_esk (siswa_user_id, kelas_id, tahun_ajaran_id),
+        FOREIGN KEY (siswa_user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (kelas_id) REFERENCES kelas(id) ON DELETE CASCADE,
+        FOREIGN KEY (tahun_ajaran_id) REFERENCES tahun_ajaran(id) ON DELETE CASCADE,
+        FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+
+    // v14: tambah kolom is_semester ke mapel (tandai mapel khusus rapor SAS/semester)
+    $cols_mapel = $pdo->query("SHOW COLUMNS FROM mapel")->fetchAll(PDO::FETCH_COLUMN);
+    if (!in_array('is_semester', $cols_mapel)) {
+        $pdo->exec("ALTER TABLE mapel ADD COLUMN is_semester TINYINT(1) NOT NULL DEFAULT 0
+            COMMENT 'Jika 1: mapel hanya tampil di jenis semester, tersembunyi di bulanan/ASTS'
+            AFTER urutan");
+    }
+
+    // v14: pastikan guru dengan status koordinator punya row di tabel guru
+    $pdo->exec("INSERT IGNORE INTO guru (user_id, unit, status)
+        SELECT u.id, 'campuran', 'koordinator'
+        FROM users u
+        INNER JOIN guru g2 ON g2.user_id = u.id AND g2.status = 'koordinator'
+        LEFT JOIN guru g ON g.user_id = u.id
+        WHERE u.role = 'guru' AND g.id IS NULL");
+
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();
     if ($cnt === 0) {

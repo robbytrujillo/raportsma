@@ -41,21 +41,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'save') {
-        $nama      = trim($_POST['nama_mapel'] ?? '');
-        $kode      = trim($_POST['kode_mapel'] ?? '');
-        $kelompok  = $_POST['kelompok'] ?? 'A';
-        $parent_id = ($_POST['parent_id'] ?? '') ?: null;
-        $sub_label = trim($_POST['sub_label'] ?? '') ?: null;
-        $urutan    = (int)($_POST['urutan'] ?? 0);
-        $mid       = (int)($_POST['id'] ?? 0);
+        $nama        = trim($_POST['nama_mapel'] ?? '');
+        $kode        = trim($_POST['kode_mapel'] ?? '');
+        $kelompok    = $_POST['kelompok'] ?? 'A';
+        $parent_id   = ($_POST['parent_id'] ?? '') ?: null;
+        $sub_label   = trim($_POST['sub_label'] ?? '') ?: null;
+        $urutan      = (int)($_POST['urutan'] ?? 0);
+        $is_semester = isset($_POST['is_semester']) ? 1 : 0;
+        $mid         = (int)($_POST['id'] ?? 0);
         if ($nama) {
             if ($mid) {
-                db_execute('UPDATE mapel SET nama_mapel=:n, kode_mapel=:k, kelompok=:g, parent_id=:pid, sub_label=:sl, urutan=:u WHERE id=:id',
-                    [':n'=>$nama, ':k'=>$kode, ':g'=>$kelompok, ':pid'=>$parent_id, ':sl'=>$sub_label, ':u'=>$urutan, ':id'=>$mid]);
+                db_execute('UPDATE mapel SET nama_mapel=:n, kode_mapel=:k, kelompok=:g, parent_id=:pid, sub_label=:sl, urutan=:u, is_semester=:ism WHERE id=:id',
+                    [':n'=>$nama, ':k'=>$kode, ':g'=>$kelompok, ':pid'=>$parent_id, ':sl'=>$sub_label, ':u'=>$urutan, ':ism'=>$is_semester, ':id'=>$mid]);
                 flash('success','Mata pelajaran diperbarui.');
             } else {
-                db_execute('INSERT INTO mapel (nama_mapel, kode_mapel, kelompok, parent_id, sub_label, urutan) VALUES (:n,:k,:g,:pid,:sl,:u)',
-                    [':n'=>$nama, ':k'=>$kode, ':g'=>$kelompok, ':pid'=>$parent_id, ':sl'=>$sub_label, ':u'=>$urutan]);
+                db_execute('INSERT INTO mapel (nama_mapel, kode_mapel, kelompok, parent_id, sub_label, urutan, is_semester) VALUES (:n,:k,:g,:pid,:sl,:u,:ism)',
+                    [':n'=>$nama, ':k'=>$kode, ':g'=>$kelompok, ':pid'=>$parent_id, ':sl'=>$sub_label, ':u'=>$urutan, ':ism'=>$is_semester]);
                 flash('success','Mata pelajaran ditambahkan.');
             }
         }
@@ -172,7 +173,8 @@ $qstr_m = http_build_query(['page'=>'mapel','q'=>$search_m,'per'=>$per]);
                         <th>Sub-label</th>
                         <th>Induk</th>
                         <th>Kelompok</th>
-                        <th>Urutan</th>
+                        <th style="text-align:center">Urutan</th>
+                        <th style="text-align:center" title="Mapel khusus Semester/SAS — tidak tampil di Bulanan & ASTS">Khusus<br>Semester</th>
                         <th>Aksi</th>
                     </tr>
                 </thead>
@@ -199,6 +201,9 @@ $qstr_m = http_build_query(['page'=>'mapel','q'=>$search_m,'per'=>$per]);
                         <td class="<?= $m['parent_id'] ? 'pl-6' : 'font-semibold' ?>"
                             style="<?= $m['parent_id'] ? 'padding-left:24px' : '' ?>">
                             <?= $m['parent_id'] ? '|' : '' ?><?= e($m['nama_mapel']) ?>
+                            <?php if ($m['is_semester'] ?? 0): ?>
+                            <span class="badge badge-purple" style="font-size:.62rem;margin-left:4px">SAS</span>
+                            <?php endif; ?>
                         </td>
                         <td class="text-center"><?= e($m['sub_label'] ?: '-') ?></td>
                         <td class="text-xs text-gray-500"><?= e($nama_induk) ?></td>
@@ -208,6 +213,13 @@ $qstr_m = http_build_query(['page'=>'mapel','q'=>$search_m,'per'=>$per]);
                                 <?= e($m['kelompok']) ?></span>
                         </td>
                         <td class="text-center text-gray-400"><?= $m['urutan'] ?: '-' ?></td>
+                        <td class="text-center">
+                            <?php if ($m['is_semester'] ?? 0): ?>
+                            <span style="color:#7c3aed;font-size:1.1rem" title="Khusus Semester">✓</span>
+                            <?php else: ?>
+                            <span style="color:#d1d5db;font-size:.8rem">—</span>
+                            <?php endif; ?>
+                        </td>
                         <td>
                             <div class="flex gap-1">
                                 <button onclick='editMapel(<?= json_encode($m) ?>)' class="btn btn-sm btn-secondary"
@@ -316,6 +328,18 @@ $qstr_m = http_build_query(['page'=>'mapel','q'=>$search_m,'per'=>$per]);
                         <input type="number" name="urutan" id="mapelUrutan" class="form-control" min="0" value="0">
                     </div>
                 </div>
+                <div class="form-group">
+                    <label style="display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 12px;
+                        background:#f5f3ff;border:1.5px solid #c4b5fd;border-radius:10px;user-select:none">
+                        <input type="checkbox" name="is_semester" id="mapelIsSemester" value="1"
+                            style="width:17px;height:17px;accent-color:#7c3aed">
+                        <span>
+                            <span style="font-weight:600;color:#5b21b6;font-size:.85rem">Mapel Khusus Semester (SAS)</span><br>
+                            <span style="font-size:.75rem;color:#7c3aed">Mapel ini hanya muncul saat jenis penilaian = Semester/SAS.
+                            Tidak tampil di dropdown Bulanan &amp; ASTS.</span>
+                        </span>
+                    </label>
+                </div>
             </div>
             <div class="modal-footer">
                 <button type="button" onclick="Modal.close('modalMapel')" class="btn btn-secondary"
@@ -336,6 +360,24 @@ function editMapel(data) {
     document.getElementById('mapelParent').value = data.parent_id || '';
     document.getElementById('mapelSubLabel').value = data.sub_label || '';
     document.getElementById('mapelUrutan').value = data.urutan || 0;
+    document.getElementById('mapelIsSemester').checked = data.is_semester == 1;
     Modal.open('modalMapel');
 }
+// Reset checkbox saat modal tambah baru
+document.addEventListener('DOMContentLoaded', function() {
+    const addBtn = document.querySelector('[onclick="Modal.open(\'modalMapel\')"]');
+    if (addBtn) {
+        addBtn.addEventListener('click', function() {
+            document.getElementById('modalMapelTitle').textContent = 'Tambah Mata Pelajaran';
+            document.getElementById('mapelId').value = '';
+            document.getElementById('mapelKode').value = '';
+            document.getElementById('mapelNama').value = '';
+            document.getElementById('mapelKelompok').value = 'A';
+            document.getElementById('mapelParent').value = '';
+            document.getElementById('mapelSubLabel').value = '';
+            document.getElementById('mapelUrutan').value = 0;
+            document.getElementById('mapelIsSemester').checked = false;
+        });
+    }
+});
 </script>

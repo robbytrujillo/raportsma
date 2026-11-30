@@ -563,24 +563,17 @@ $row_no = 0;
             <?php endif; ?>
 
             <!-- ── Baris Rata-rata ── -->
-            <?php if ($is_sts):
-                // Rata-rata ASTS = avg(nilai_sts dari baris terisi)
-                $avg_asts = 0; $avg_kumu = 0;
-                $n_terisi_sts = array_filter($nilai_terisi, fn($r) => $r['jenis_raport'] === 'sts');
-                if (count($n_terisi_sts) > 0) {
-                    $avg_asts = round(array_sum(array_column($n_terisi_sts, 'nilai_sts')) / count($n_terisi_sts), 2);
-                    $avg_kumu = round(array_sum(array_column($n_terisi_sts, 'nilai_kumulatif')) / count($n_terisi_sts), 2);
-                }
-            ?>
+            <?php if ($is_sts): ?>
+            <!-- ASTS: kolom ASTS = avg(nilai_sts), kolom Kumulatif = avg(nilai_kumulatif) -->
             <tr style="font-weight:700;background:#f9f9f9">
                 <td colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">
                     <?= $lbl['rata_rata'] ?>
                 </td>
                 <td style="border:1px solid #000;padding:5px 8px;text-align:center">
-                    <?= $avg_asts > 0 ? number_format($avg_asts, 2) : '' ?>
+                    <?= $avg_nilai_sts > 0 ? number_format($avg_nilai_sts, 2) : '' ?>
                 </td>
                 <td style="border:1px solid #000;padding:5px 8px;text-align:center">
-                    <?= $avg_kumu > 0 ? number_format($avg_kumu, 2) : '' ?>
+                    <?= $avg_nilai > 0 ? number_format($avg_nilai, 2) : '' ?>
                 </td>
                 <td style="border:1px solid #000;padding:5px 8px"></td>
             </tr>

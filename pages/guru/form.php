@@ -154,13 +154,15 @@ $dg = $guru_data ?? [];
 
                     <div class="form-group">
                         <label class="form-label">Status</label>
-                        <select name="status" class="form-control">
-                            <option value="guru" <?= ($dg['status']??'guru')==='guru'?'selected':'' ?>>Guru</option>
-                            <option value="wali_kelas" <?= ($dg['status']??'')==='wali_kelas'?'selected':'' ?>>Wali
-                                Kelas</option>
-                            <option value="koordinator" <?= ($dg['status']??'')==='koordinator'?'selected':'' ?>>
-                                Koordinator</option>
+                        <select name="status" class="form-control" id="guruStatus" onchange="toggleKoorInfo()">
+                            <option value="guru"        <?= ($dg['status']??'guru')==='guru'?'selected':'' ?>>Guru Mapel</option>
+                            <option value="wali_kelas"  <?= ($dg['status']??'')==='wali_kelas'?'selected':'' ?>>Wali Kelas</option>
+                            <option value="koordinator" <?= ($dg['status']??'')==='koordinator'?'selected':'' ?>>Koordinator Eskul</option>
                         </select>
+                        <div id="infoKoorEskul" style="margin-top:7px;padding:8px 12px;background:#ecfeff;border:1px solid #a5f3fc;border-radius:8px;font-size:.78rem;color:#0e7490;display:<?= ($dg['status']??'')==='koordinator'?'block':'none' ?>">
+                            <strong>Koordinator Eskul</strong> — Dapat input nilai mapel (sesuai penugasan) dan
+                            input nilai ekstrakurikuler kelas. <em>Tidak bisa</em> input kokurikuler (itu tugas wali kelas).
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -196,3 +198,9 @@ $dg = $guru_data ?? [];
         </div>
     </div>
 </div>
+<script>
+function toggleKoorInfo() {
+    const v = document.getElementById('guruStatus').value;
+    document.getElementById('infoKoorEskul').style.display = (v === 'koordinator') ? 'block' : 'none';
+}
+</script>

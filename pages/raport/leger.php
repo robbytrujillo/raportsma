@@ -180,7 +180,7 @@ if (in_array($jenis, ['bulanan','sts']) && $bulan) {
     $nilai_params[':bulan'] = $bulan;
 }
 $all_nilai_rows = db_query(
-    "SELECT siswa_user_id, mapel_id, nilai_akhir
+    "SELECT siswa_user_id, mapel_id, nilai_akhir, nilai_sts, nilai_kumulatif
      FROM nilai
      WHERE kelas_id = :kid
        AND tahun_ajaran_id = :ta
@@ -190,10 +190,19 @@ $all_nilai_rows = db_query(
 );
 
 // Indeks: $nilai_map[siswa_id][mapel_id] = nilai_akhir
+//         $sts_map[siswa_id][mapel_id]   = ['sts'=>..., 'kumu'=>...]  (hanya untuk jenis sts)
 // Key ada (meski nilai 0.0) = sudah diinput; key tidak ada = belum diinput sama sekali
 $nilai_map = [];
+$sts_map   = [];
+$is_sts_lg = ($jenis === 'sts');
 foreach ($all_nilai_rows as $r) {
     $nilai_map[$r['siswa_user_id']][$r['mapel_id']] = (float)$r['nilai_akhir'];
+    if ($is_sts_lg) {
+        $sts_map[$r['siswa_user_id']][$r['mapel_id']] = [
+            'sts'  => (float)$r['nilai_sts'],
+            'kumu' => (float)$r['nilai_kumulatif'],
+        ];
+    }
 }
 
 // Hitung peringkat (posisi dalam array sudah urut rata-rata DESC)
@@ -741,6 +750,20 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
                 <button class="btn-abjad" data-abjad="<?= $h ?>" onclick="filterAbjad(this)"><?= $h ?></button>
                 <?php endforeach; ?>
             </div>
+            <?php if ($is_sts_lg): ?>
+            <div class="filter-sep"></div>
+            <label>Tampilkan:</label>
+            <div style="display:inline-flex;border:1px solid #d1d5db;border-radius:6px;overflow:hidden;margin-right:4px">
+                <button id="btnToggleKumu" onclick="switchStsMode('kumu')"
+                    style="padding:3px 10px;font-size:.75rem;font-weight:700;background:#0369a1;color:#fff;border:none;cursor:pointer">
+                    Kumulatif
+                </button>
+                <button id="btnToggleSts" onclick="switchStsMode('sts')"
+                    style="padding:3px 10px;font-size:.75rem;font-weight:600;background:#f1f5f9;color:#374151;border:none;cursor:pointer">
+                    ASTS
+                </button>
+            </div>
+            <?php endif; ?>
             <div class="filter-sep"></div>
             <label>Filter Peringkat:</label>
             <select class="sort-select" id="rankFilter" onchange="filterRank(this.value)" style="min-width:120px">
@@ -802,7 +825,13 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
 
         <!-- Tabel Leger -->
         <div style="overflow-x:auto">
-            <table class="leger-table">
+            <?php if ($is_sts_lg): ?>
+            <!-- Label mode aktif di header kolom rata-rata (diupdate JS) -->
+            <style>
+            .col-sts-mode-label { font-size:9px; display:block; opacity:.7; }
+            </style>
+            <?php endif; ?>
+            <table class="leger-table" id="legerTable">
                 <thead>
                     <!-- Baris 1: Grup header -->
                     <tr>
@@ -812,8 +841,8 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
                         <?php if (count($mapel_list) > 0): ?>
                         <th class="th-group-pengetahuan" colspan="<?= count($mapel_list) ?>">PENGETAHUAN</th>
                         <?php endif; ?>
-                        <th rowspan="2" class="col-total" style="background:#e8f5e9">Total</th>
-                        <th rowspan="2" class="col-rata" style="background:#fff3e0">Rata-rata</th>
+                        <th rowspan="2" class="col-total" style="background:#e8f5e9" id="thTotal">Total</th>
+                        <th rowspan="2" class="col-rata" style="background:#fff3e0" id="thRata">Rata-rata</th>
                         <th rowspan="2" class="col-rank" style="background:#e8f5e9">Peringkat</th>
                     </tr>
                     <!-- Baris 2: Nama mapel horizontal -->
@@ -824,11 +853,9 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
                         </th>
                         <?php endforeach; ?>
                     </tr>
-                    <!-- Baris 3: Nomor kolom -->
+                    <!-- Baris nomor kolom -->
                     <tr class="row-col-num">
-                        <td>1</td>
-                        <td>2</td>
-                        <td>3</td>
+                        <td>1</td><td>2</td><td>3</td>
                         <?php foreach ($mapel_list as $idx => $m): ?>
                         <td><?= $idx + 4 ?></td>
                         <?php endforeach; ?>
@@ -842,32 +869,66 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
             $sid         = (int)$s['id'];
             $peringkat   = $rank_map[$sid] ?? ($i + 1);
             $siswa_nilai = $nilai_map[$sid] ?? [];
+            $siswa_sts   = $sts_map[$sid]   ?? [];
 
-            // Rata-rata dari semua mapel yang sudah diinput (record ada di DB), termasuk nilai = 0
-            $total_val   = 0;
-            $jml_mapel   = 0;
+            // Rata-rata: ASTS pakai kumulatif; lainnya pakai nilai_akhir
+            $total_kumu = 0; $total_sts = 0; $jml_mapel = 0;
             foreach ($mapel_list as $m) {
-                $has_record = array_key_exists($m['id'], $siswa_nilai);
-                $v = $has_record ? $siswa_nilai[$m['id']] : null;
-                if ($has_record) { $total_val += $v; $jml_mapel++; }
+                if ($is_sts_lg) {
+                    if (array_key_exists($m['id'], $siswa_sts)) {
+                        $total_kumu += $siswa_sts[$m['id']]['kumu'];
+                        $total_sts  += $siswa_sts[$m['id']]['sts'];
+                        $jml_mapel++;
+                    }
+                } else {
+                    if (array_key_exists($m['id'], $siswa_nilai)) {
+                        $total_kumu += $siswa_nilai[$m['id']];
+                        $jml_mapel++;
+                    }
+                }
             }
-            $rata  = $jml_mapel > 0 ? round($total_val / $jml_mapel, 1) : 0;
-            $total = round($total_val, 1);
+            $rata_kumu = $jml_mapel > 0 ? round($total_kumu / $jml_mapel, 1) : 0;
+            $rata_sts  = $jml_mapel > 0 ? round($total_sts  / $jml_mapel, 1) : 0;
+            // data-rata default = kumulatif (untuk sort)
+            $rata  = $rata_kumu;
+            $total = round($total_kumu, 1);
         ?>
                     <tr data-nama="<?= htmlspecialchars(strtoupper($s['nama_lengkap'])) ?>"
                         data-rank="<?= $peringkat ?>"
-                        data-rata="<?= $rata ?>">
+                        data-rata="<?= $rata ?>"
+                        <?php if ($is_sts_lg): ?>
+                        data-total-sts="<?= round($total_sts, 1) ?>"
+                        data-total-kumu="<?= round($total_kumu, 1) ?>"
+                        data-rata-sts="<?= $rata_sts ?>"
+                        data-rata-kumu="<?= $rata_kumu ?>"
+                        <?php endif; ?>>
                         <td class="col-no"><?= $i + 1 ?></td>
                         <td class="col-nisn" style="font-size:9px"><?= htmlspecialchars($s['nisn'] ?? $s['nis']) ?></td>
                         <td class="col-nama"><?= htmlspecialchars($s['nama_lengkap']) ?></td>
                         <?php foreach ($mapel_list as $m):
-                $has_record = array_key_exists($m['id'], $siswa_nilai);
-                $v        = $has_record ? $siswa_nilai[$m['id']] : null;
-                $v_disp   = $has_record ? (int)round((float)$v, 0) : null; // nilai setelah dibulatkan (sama dengan tampilan)
-                $low      = ($has_record && $v_disp > 0 && $v_disp < $krit_c);
-            ?>
-                        <td class="col-mapel<?= $low ? ' val-low' : '' ?>"><?= $has_record ? $v_disp : '' ?>
+                if ($is_sts_lg):
+                    $has_sts  = array_key_exists($m['id'], $siswa_sts);
+                    $v_sts    = $has_sts ? (int)round($siswa_sts[$m['id']]['sts'],  0) : null;
+                    $v_kumu   = $has_sts ? (int)round($siswa_sts[$m['id']]['kumu'], 0) : null;
+                    $low_sts  = ($has_sts && $v_sts  > 0 && $v_sts  < $krit_c);
+                    $low_kumu = ($has_sts && $v_kumu > 0 && $v_kumu < $krit_c);
+                ?>
+                        <!-- ASTS: data-sts dan data-kumu disimpan di td, JS switch tampilan -->
+                        <td class="col-mapel sts-cell"
+                            data-sts="<?= $has_sts ? $v_sts : '' ?>"
+                            data-kumu="<?= $has_sts ? $v_kumu : '' ?>"
+                            data-low-sts="<?= $low_sts ? '1' : '0' ?>"
+                            data-low-kumu="<?= $low_kumu ? '1' : '0' ?>">
+                            <?= $has_sts ? $v_kumu : '' ?>
                         </td>
+                        <?php else:
+                    $has_record = array_key_exists($m['id'], $siswa_nilai);
+                    $v        = $has_record ? $siswa_nilai[$m['id']] : null;
+                    $v_disp   = $has_record ? (int)round((float)$v, 0) : null;
+                    $low      = ($has_record && $v_disp > 0 && $v_disp < $krit_c);
+                ?>
+                        <td class="col-mapel<?= $low ? ' val-low' : '' ?>"><?= $has_record ? $v_disp : '' ?></td>
+                        <?php endif; ?>
                         <?php endforeach; ?>
                         <td class="col-total"><?= $total > 0 ? number_format($total, 0) : '-' ?></td>
                         <td class="col-rata"><?= $rata  > 0 ? number_format($rata,  1) : '-' ?></td>
@@ -876,47 +937,95 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
                     <?php endforeach; ?>
                 </tbody>
                 <?php
-                // ── Hitung rata-rata per mapel (dari semua siswa yang punya record, termasuk nilai 0) ───
-                $avg_per_mapel = [];          // mapel_id => avg
-                $avg_total_sum = 0;           // jumlah rata-rata per siswa
-                $avg_total_cnt = 0;           // jumlah siswa dengan nilai
+                // ── Rata-rata per mapel ───────────────────────────────────────
+                $avg_per_mapel     = [];  // mapel_id => avg kumulatif
+                $avg_per_mapel_sts = [];  // mapel_id => avg sts
+                $avg_total_sum = 0; $avg_total_cnt = 0;
                 foreach ($mapel_list as $m) {
-                    $sum = 0; $cnt = 0;
+                    $sum = 0; $cnt = 0; $sum_sts = 0;
                     foreach ($siswa_list as $s) {
-                        $sv = $nilai_map[(int)$s['id']][$m['id']] ?? null;
-                        if ($sv !== null) { $sum += $sv; $cnt++; }
+                        if ($is_sts_lg) {
+                            $sk = $sts_map[(int)$s['id']][$m['id']] ?? null;
+                            if ($sk !== null) { $sum += $sk['kumu']; $sum_sts += $sk['sts']; $cnt++; }
+                        } else {
+                            $sv = $nilai_map[(int)$s['id']][$m['id']] ?? null;
+                            if ($sv !== null) { $sum += $sv; $cnt++; }
+                        }
                     }
-                    $avg_per_mapel[$m['id']] = $cnt > 0 ? round($sum / $cnt, 1) : null;
+                    $avg_per_mapel[$m['id']]     = $cnt > 0 ? round($sum     / $cnt, 1) : null;
+                    $avg_per_mapel_sts[$m['id']] = $cnt > 0 ? round($sum_sts / $cnt, 1) : null;
                 }
-                // Rata-rata kelas = rata-rata dari semua rata-rata siswa
                 foreach ($siswa_list as $s) {
                     $sv_total = 0; $sv_cnt = 0;
                     foreach ($mapel_list as $m) {
-                        $sv = $nilai_map[(int)$s['id']][$m['id']] ?? null;
-                        if ($sv !== null) { $sv_total += $sv; $sv_cnt++; }
+                        if ($is_sts_lg) {
+                            $sk = $sts_map[(int)$s['id']][$m['id']] ?? null;
+                            if ($sk !== null) { $sv_total += $sk['kumu']; $sv_cnt++; }
+                        } else {
+                            $sv = $nilai_map[(int)$s['id']][$m['id']] ?? null;
+                            if ($sv !== null) { $sv_total += $sv; $sv_cnt++; }
+                        }
                     }
                     if ($sv_cnt > 0) { $avg_total_sum += round($sv_total / $sv_cnt, 1); $avg_total_cnt++; }
                 }
-                $avg_kelas = $avg_total_cnt > 0 ? round($avg_total_sum / $avg_total_cnt, 1) : 0;
+                $avg_kelas_kumu = $avg_total_cnt > 0 ? round($avg_total_sum / $avg_total_cnt, 1) : 0;
+                // avg kelas dari sts
+                $avg_total_sum_sts = 0; $avg_total_cnt_sts = 0;
+                if ($is_sts_lg) {
+                    foreach ($siswa_list as $s) {
+                        $sv_total = 0; $sv_cnt = 0;
+                        foreach ($mapel_list as $m) {
+                            $sk = $sts_map[(int)$s['id']][$m['id']] ?? null;
+                            if ($sk !== null) { $sv_total += $sk['sts']; $sv_cnt++; }
+                        }
+                        if ($sv_cnt > 0) { $avg_total_sum_sts += round($sv_total / $sv_cnt, 1); $avg_total_cnt_sts++; }
+                    }
+                }
+                $avg_kelas_sts = $avg_total_cnt_sts > 0 ? round($avg_total_sum_sts / $avg_total_cnt_sts, 1) : 0;
+                $avg_kelas     = $avg_kelas_kumu; // default
                 $avg_total_nilai = 0;
                 foreach ($avg_per_mapel as $v) { if ($v !== null) $avg_total_nilai += $v; }
+                $avg_total_nilai_sts = 0;
+                if ($is_sts_lg) foreach ($avg_per_mapel_sts as $v) { if ($v !== null) $avg_total_nilai_sts += $v; }
                 ?>
                 <tfoot>
-                    <tr style="background:#f0fdf4;font-weight:700;border-top:2px solid #16a34a">
+                    <tr id="tfootAvg" style="background:#f0fdf4;font-weight:700;border-top:2px solid #16a34a">
                         <td class="col-no" style="text-align:center;color:#15803d">—</td>
                         <td class="col-nisn"></td>
                         <td class="col-nama" style="color:#15803d;font-size:.78rem;white-space:nowrap">Rata-rata per Mapel</td>
                         <?php foreach ($mapel_list as $m):
-                            $av = $avg_per_mapel[$m['id']] ?? null;
-                            $low = ($av !== null && $av > 0 && $av < $krit_c);
+                            if ($is_sts_lg):
+                                $av_kumu = $avg_per_mapel[$m['id']]     ?? null;
+                                $av_sts  = $avg_per_mapel_sts[$m['id']] ?? null;
+                                $low_k = ($av_kumu !== null && $av_kumu > 0 && $av_kumu < $krit_c);
+                        ?>
+                        <td class="col-mapel sts-cell-avg"
+                            data-sts="<?= $av_sts  !== null ? number_format($av_sts,  1) : '' ?>"
+                            data-kumu="<?= $av_kumu !== null ? number_format($av_kumu, 1) : '' ?>"
+                            data-low-sts="<?= ($av_sts !== null && $av_sts > 0 && $av_sts < $krit_c) ? '1' : '0' ?>"
+                            data-low-kumu="<?= $low_k ? '1' : '0' ?>"
+                            style="font-weight:800;color:#065f46">
+                            <?= $av_kumu !== null ? number_format($av_kumu, 1) : '' ?>
+                        </td>
+                        <?php else:
+                                $av = $avg_per_mapel[$m['id']] ?? null;
+                                $low = ($av !== null && $av > 0 && $av < $krit_c);
                         ?>
                         <td class="col-mapel<?= $low ? ' val-low' : '' ?>"
                             style="font-weight:700;<?= $av !== null ? 'color:#15803d' : '' ?>">
                             <?= $av !== null ? number_format($av, 1) : '' ?>
                         </td>
-                        <?php endforeach; ?>
-                        <td class="col-total" style="color:#15803d"><?= $avg_total_nilai > 0 ? number_format($avg_total_nilai, 1) : '-' ?></td>
-                        <td class="col-rata" style="color:#15803d"><?= $avg_kelas > 0 ? number_format($avg_kelas, 1) : '-' ?></td>
+                        <?php endif; endforeach; ?>
+                        <td class="col-total" id="tfootTotal" style="color:#15803d"
+                            data-sts="<?= $is_sts_lg ? ($avg_total_nilai_sts > 0 ? number_format($avg_total_nilai_sts,1) : '-') : '' ?>"
+                            data-kumu="<?= $is_sts_lg ? ($avg_total_nilai > 0 ? number_format($avg_total_nilai,1) : '-') : '' ?>">
+                            <?= $avg_total_nilai > 0 ? number_format($avg_total_nilai, 1) : '-' ?>
+                        </td>
+                        <td class="col-rata" id="tfootRata" style="color:#15803d"
+                            data-sts="<?= $is_sts_lg ? ($avg_kelas_sts > 0 ? number_format($avg_kelas_sts,1) : '-') : '' ?>"
+                            data-kumu="<?= $is_sts_lg ? ($avg_kelas_kumu > 0 ? number_format($avg_kelas_kumu,1) : '-') : '' ?>">
+                            <?= $avg_kelas > 0 ? number_format($avg_kelas, 1) : '-' ?>
+                        </td>
                         <td class="col-rank"></td>
                     </tr>
                 </tfoot>
@@ -962,6 +1071,8 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
 
     <script>
     // ── PHP data ke JS ────────────────────────────────────────────
+    var IS_STS_LG = <?= $is_sts_lg ? 'true' : 'false' ?>;
+    var _STS_MODE = 'kumu'; // mode aktif: 'kumu' atau 'sts'
     var _LEGER = {
         kelas   : <?= json_encode($kelas['nama_kelas']) ?>,
         wali    : <?= json_encode($kelas['wali_nama'] ?? '-') ?>,
@@ -1013,6 +1124,78 @@ $tgl_cetak = ($sekolah['kota'] ?? 'Depok') . ', '
     // ── Filter Peringkat ──────────────────────────────────────────
     function filterRank(val) {
         applyFilters();
+    }
+
+    // ── Toggle ASTS / Kumulatif (hanya untuk jenis ASTS) ─────────
+    function switchStsMode(mode) {
+        if (!IS_STS_LG) return;
+        _STS_MODE = mode;
+
+        var isKumu = (mode === 'kumu');
+
+        // Update tombol toggle
+        var btnKumu = document.getElementById('btnToggleKumu');
+        var btnSts  = document.getElementById('btnToggleSts');
+        if (btnKumu && btnSts) {
+            if (isKumu) {
+                btnKumu.style.background = '#0369a1'; btnKumu.style.color = '#fff'; btnKumu.style.fontWeight = '700';
+                btnSts.style.background  = '#f1f5f9'; btnSts.style.color  = '#374151'; btnSts.style.fontWeight = '600';
+            } else {
+                btnSts.style.background  = '#0369a1'; btnSts.style.color  = '#fff'; btnSts.style.fontWeight = '700';
+                btnKumu.style.background = '#f1f5f9'; btnKumu.style.color = '#374151'; btnKumu.style.fontWeight = '600';
+            }
+        }
+
+        // Update label header Total & Rata-rata
+        var thTotal = document.getElementById('thTotal');
+        var thRata  = document.getElementById('thRata');
+        if (thTotal) thTotal.textContent = isKumu ? 'Total Kumu' : 'Total ASTS';
+        if (thRata)  thRata.textContent  = isKumu ? 'Rata-rata Kumu' : 'Rata-rata ASTS';
+
+        // Update sel nilai per mapel di tbody
+        document.querySelectorAll('.sts-cell').forEach(function(td) {
+            var val  = isKumu ? td.dataset.kumu : td.dataset.sts;
+            var low  = isKumu ? td.dataset.lowKumu === '1' : td.dataset.lowSts === '1';
+            td.textContent = val;
+            td.style.background  = isKumu ? '#e0f9f0' : '#f0f9ff';
+            td.style.fontWeight  = isKumu ? '700' : '400';
+            td.classList.toggle('val-low', low);
+        });
+
+        // Update sel rata-rata per mapel di tfoot
+        document.querySelectorAll('.sts-cell-avg').forEach(function(td) {
+            var val = isKumu ? td.dataset.kumu : td.dataset.sts;
+            var low = isKumu ? td.dataset.lowKumu === '1' : td.dataset.lowSts === '1';
+            td.textContent = val;
+            td.style.color      = isKumu ? '#065f46' : '#0369a1';
+            td.style.background = isKumu ? '#e0f9f0' : '#f0f9ff';
+            td.classList.toggle('val-low', low);
+        });
+
+        // Update Total & Rata-rata kelas di tfoot
+        var tfootTotal = document.getElementById('tfootTotal');
+        var tfootRata  = document.getElementById('tfootRata');
+        if (tfootTotal) tfootTotal.textContent = isKumu ? (tfootTotal.dataset.kumu || '-') : (tfootTotal.dataset.sts || '-');
+        if (tfootRata)  tfootRata.textContent  = isKumu ? (tfootRata.dataset.kumu  || '-') : (tfootRata.dataset.sts  || '-');
+
+        // Update data-rata di tiap row agar sort bisa pakai kolom aktif
+        document.querySelectorAll('#legerTbody tr').forEach(function(row) {
+            row.dataset.rata = isKumu ? (row.dataset.rataKumu || 0) : (row.dataset.rataSts || 0);
+        });
+
+        // Update Total & Rata-rata per baris siswa
+        document.querySelectorAll('#legerTbody tr').forEach(function(row) {
+            var totalCell = row.querySelector('.col-total');
+            var rataCell  = row.querySelector('.col-rata');
+            if (totalCell && row.dataset.totalKumu !== undefined) {
+                var tv = isKumu ? row.dataset.totalKumu : row.dataset.totalSts;
+                totalCell.textContent = (parseFloat(tv) > 0) ? parseFloat(tv).toFixed(0) : '-';
+            }
+            if (rataCell && row.dataset.rataKumu !== undefined) {
+                var rv = isKumu ? row.dataset.rataKumu : row.dataset.rataSts;
+                rataCell.textContent = (parseFloat(rv) > 0) ? parseFloat(rv).toFixed(1) : '-';
+            }
+        });
     }
 
     // ── Sort Tabel ────────────────────────────────────────────────

@@ -1,0 +1,553 @@
+<?php
+/**
+ * pages/ekstrakurikuler/bulk.php
+ * Leger Nilai Ekstrakurikuler
+ *
+ * Hak akses:
+ *   - admin/super_admin : bisa input semua kelas
+ *   - guru + status=koordinator : bisa input kelas yang diajarnya
+ *   - wali_kelas : READ-ONLY (hanya lihat nilai siswa kelasnya)
+ *   - guru biasa (non-koordinator) : TIDAK BISA AKSES
+ */
+require_once __DIR__ . '/../../auth.php';
+require_once __DIR__ . '/../../db.php';
+
+// Semua guru, wali_kelas, admin boleh masuk — guru biasa non-koordinator ditolak di bawah
+require_role(['admin','super_admin','guru','wali_kelas']);
+
+$user        = current_user();
+$role        = $user['role'];
+$guru_detail = db_row('SELECT * FROM guru WHERE user_id=:uid', [':uid'=>$user['id']]);
+$guru_status = $guru_detail['status'] ?? 'guru';
+
+// ── Penjaga akses: guru biasa (bukan koordinator, bukan wali_kelas) → tolak ──
+if ($role === 'guru' && $guru_status !== 'koordinator') {
+    flash('error', 'Akses ditolak. Hanya Koordinator Eskul yang dapat mengelola nilai ekstrakurikuler.');
+    header('Location: /dashboard'); exit;
+}
+
+// Mode: apakah user boleh input atau hanya lihat?
+// wali_kelas = READ-ONLY, koordinator + admin = bisa input
+$can_edit = in_array($role, ['admin','super_admin'])
+    || ($role === 'guru' && $guru_status === 'koordinator');
+$is_readonly = !$can_edit; // wali_kelas
+
+$_unit_f   = get_user_unit_filter($user);
+$_unit_sql = $_unit_f['sql'];
+
+$ta_aktif = db_row('SELECT * FROM tahun_ajaran WHERE is_aktif = 1 LIMIT 1');
+$ta_list  = db_query('SELECT * FROM tahun_ajaran ORDER BY id DESC');
+
+$ta_id    = (int)($_GET['ta']    ?? ($ta_aktif['id'] ?? 0));
+$kelas_id = (int)($_GET['kelas'] ?? 0);
+
+// Daftar predikat valid
+$predikat_opts = ['Sangat Baik','Baik','Cukup','Kurang'];
+
+// ── POST: simpan data ekstrakurikuler ────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'simpan_eskul') {
+    // Blok wali_kelas dari POST langsung
+    if ($is_readonly) {
+        flash('error', 'Anda hanya dapat melihat data ini, tidak bisa mengubah.');
+        header('Location: /ekstrakurikuler.bulk?ta='.$ta_id.'&kelas='.$kelas_id); exit;
+    }
+    if (!verify_csrf()) { flash('error','Token tidak valid.'); header('Location:/ekstrakurikuler.bulk?ta='.$ta_id.'&kelas='.$kelas_id); exit; }
+
+    $p_ta    = (int)($_POST['tahun_ajaran_id'] ?? 0);
+    $p_kelas = (int)($_POST['kelas_id'] ?? 0);
+    $siswa_ids = $_POST['siswa_ids'] ?? [];
+    $saved = 0;
+
+    foreach ($siswa_ids as $sid) {
+        $sid = (int)$sid;
+        if (!$sid) continue;
+
+        $data = [];
+        foreach (['wajib','pilihan','tambahan'] as $tipe) {
+            $data["eskul_$tipe"]      = trim($_POST["eskul_{$tipe}_$sid"]      ?? '');
+            $n_raw                    = $_POST["nilai_{$tipe}_$sid"] ?? '';
+            $data["nilai_$tipe"]      = $n_raw !== '' ? (float)$n_raw : null;
+            $pred                     = trim($_POST["predikat_{$tipe}_$sid"]   ?? '');
+            $data["predikat_$tipe"]   = in_array($pred, $predikat_opts) ? $pred : null;
+            $data["deskripsi_$tipe"]  = trim($_POST["deskripsi_{$tipe}_$sid"]  ?? '');
+        }
+
+        db_execute(
+            "INSERT INTO ekstrakurikuler
+                (siswa_user_id,kelas_id,tahun_ajaran_id,
+                 eskul_wajib,nilai_wajib,predikat_wajib,deskripsi_wajib,
+                 eskul_pilihan,nilai_pilihan,predikat_pilihan,deskripsi_pilihan,
+                 eskul_tambahan,nilai_tambahan,predikat_tambahan,deskripsi_tambahan,
+                 updated_by)
+             VALUES (:sid,:kid,:ta,
+                 :ew,:nw,:pw,:dw,
+                 :ep,:np,:pp,:dp,
+                 :et,:nt,:pt,:dt,
+                 :uid)
+             ON DUPLICATE KEY UPDATE
+                eskul_wajib=VALUES(eskul_wajib),nilai_wajib=VALUES(nilai_wajib),
+                predikat_wajib=VALUES(predikat_wajib),deskripsi_wajib=VALUES(deskripsi_wajib),
+                eskul_pilihan=VALUES(eskul_pilihan),nilai_pilihan=VALUES(nilai_pilihan),
+                predikat_pilihan=VALUES(predikat_pilihan),deskripsi_pilihan=VALUES(deskripsi_pilihan),
+                eskul_tambahan=VALUES(eskul_tambahan),nilai_tambahan=VALUES(nilai_tambahan),
+                predikat_tambahan=VALUES(predikat_tambahan),deskripsi_tambahan=VALUES(deskripsi_tambahan),
+                updated_by=VALUES(updated_by)",
+            [':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta,
+             ':ew'=>$data['eskul_wajib'],':nw'=>$data['nilai_wajib'],
+             ':pw'=>$data['predikat_wajib'],':dw'=>$data['deskripsi_wajib'],
+             ':ep'=>$data['eskul_pilihan'],':np'=>$data['nilai_pilihan'],
+             ':pp'=>$data['predikat_pilihan'],':dp'=>$data['deskripsi_pilihan'],
+             ':et'=>$data['eskul_tambahan'],':nt'=>$data['nilai_tambahan'],
+             ':pt'=>$data['predikat_tambahan'],':dt'=>$data['deskripsi_tambahan'],
+             ':uid'=>$user['id']]
+        );
+        $saved++;
+    }
+    flash('success',"Data ekstrakurikuler $saved murid berhasil disimpan.");
+    header('Location: /ekstrakurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas);
+    exit;
+}
+
+// ── Ambil daftar kelas sesuai hak akses ─────────────────────────
+if (in_array($role, ['admin','super_admin'])) {
+    // Admin: semua kelas di TA ini
+    $kelas_list = db_query(
+        "SELECT * FROM kelas k WHERE k.tahun_ajaran_id = :ta {$_unit_sql} ORDER BY k.nama_kelas",
+        [':ta' => $ta_id]
+    );
+} elseif ($role === 'wali_kelas') {
+    // Wali kelas: hanya kelas yang dia pegang
+    $kelas_list = db_query(
+        "SELECT * FROM kelas k WHERE k.tahun_ajaran_id = :ta AND k.wali_kelas_id = :uid {$_unit_sql} ORDER BY k.nama_kelas",
+        [':ta' => $ta_id, ':uid' => $user['id']]
+    );
+} else {
+    // Koordinator: kelas yang diajarnya (via guru_mapel_kelas)
+    $kelas_list = db_query(
+        "SELECT DISTINCT k.* FROM kelas k
+         INNER JOIN guru_mapel_kelas gmk ON gmk.kelas_id = k.id
+         WHERE gmk.guru_user_id = :uid AND gmk.tahun_ajaran_id = :ta {$_unit_sql}
+         ORDER BY k.nama_kelas",
+        [':uid' => $user['id'], ':ta' => $ta_id]
+    );
+}
+
+$kelas_info = $kelas_id ? db_row('SELECT * FROM kelas WHERE id=:id',[':id'=>$kelas_id]) : null;
+
+// ── Ambil siswa ──────────────────────────────────────────────────
+$siswa_list = [];
+if ($kelas_id) {
+    $siswa_list = db_query(
+        "SELECT u.id, u.nama_lengkap, s.nis
+         FROM users u INNER JOIN siswa s ON s.user_id=u.id
+         WHERE s.kelas_id=:kid ORDER BY u.nama_lengkap",
+        [':kid'=>$kelas_id]
+    );
+}
+
+// ── Ambil data eskul yang sudah ada ──────────────────────────────
+$existing = []; // [siswa_id => row]
+if ($kelas_id && $ta_id) {
+    $rows = db_query(
+        "SELECT * FROM ekstrakurikuler WHERE kelas_id=:kid AND tahun_ajaran_id=:ta",
+        [':kid'=>$kelas_id,':ta'=>$ta_id]
+    );
+    foreach ($rows as $r) $existing[$r['siswa_user_id']] = $r;
+}
+
+$tipe_labels = [
+    'wajib'   => ['label'=>'Ekstrakurikuler Wajib',   'color'=>'#0891b2', 'bg'=>'#ecfeff', 'badge'=>'badge-blue'],
+    'pilihan' => ['label'=>'Ekstrakurikuler Pilihan',  'color'=>'#16a34a', 'bg'=>'#f0fdf4', 'badge'=>'badge-green'],
+    'tambahan'=> ['label'=>'Ekstrakurikuler Tambahan', 'color'=>'#7c3aed', 'bg'=>'#f5f3ff', 'badge'=>'badge-purple'],
+];
+?>
+
+<div class="page-content">
+
+    <!-- PAGE HEADER -->
+    <div class="page-header">
+        <div>
+            <h1 class="page-title">
+                <?= $is_readonly ? 'Lihat Nilai Ekstrakurikuler' : 'Input Nilai Ekstrakurikuler' ?>
+            </h1>
+            <p class="page-subtitle">
+                <?php if ($is_readonly): ?>
+                <span style="display:inline-flex;align-items:center;gap:5px;background:#fef9c3;border:1px solid #fde047;border-radius:20px;padding:2px 10px;font-size:.78rem;color:#854d0e">
+                    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                    </svg>
+                    Mode lihat saja — wali kelas tidak dapat mengubah nilai eskul
+                </span>
+                <?php else: ?>
+                Koordinator eskul / admin — wajib, pilihan &amp; tambahan
+                <?php endif; ?>
+            </p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+            <a href="/raport" class="btn btn-secondary" style="border-radius:30px">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <polyline points="15 18 9 12 15 6"/>
+                </svg>
+                Kembali ke Rapor
+            </a>
+        </div>
+    </div>
+
+    <!-- FILTER -->
+    <form method="GET" action="index.php" class="card mb-5">
+        <div class="card-body">
+            <input type="hidden" name="page" value="ekstrakurikuler.bulk">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div class="form-group mb-0">
+                    <label class="form-label">Tahun Ajaran</label>
+                    <select name="ta" class="form-control" onchange="this.form.submit()">
+                        <?php foreach ($ta_list as $ta): ?>
+                        <option value="<?= $ta['id'] ?>" <?= $ta['id']==$ta_id?'selected':'' ?>>
+                            <?= e($ta['nama']) ?> Sem.<?= $ta['semester'] ?>
+                        </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0">
+                    <label class="form-label">Kelas</label>
+                    <select name="kelas" class="form-control">
+                        <option value="">-- Pilih Kelas --</option>
+                        <?php foreach ($kelas_list as $k): ?>
+                        <option value="<?= $k['id'] ?>" <?= $k['id']==$kelas_id?'selected':'' ?>>
+                            <?= e($k['nama_kelas']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group mb-0 flex items-end col-span-2 md:col-span-1">
+                    <button type="submit" class="btn btn-primary w-100" style="border-radius:30px">Tampilkan</button>
+                </div>
+            </div>
+        </div>
+    </form>
+
+    <?php if (!$kelas_id): ?>
+    <div class="card">
+        <div class="card-body empty-state">
+            <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" class="mx-auto mb-3">
+                <circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>
+            </svg>
+            <p>Pilih <strong>Kelas</strong> untuk memulai input nilai ekstrakurikuler.</p>
+        </div>
+    </div>
+    <?php else: ?>
+
+    <!-- INFO BAR -->
+    <div class="card mb-4" style="border-left:4px solid #0891b2">
+        <div class="card-body py-3">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+                <div class="flex gap-2">
+                    <span class="text-gray-400 w-32 flex-shrink-0">Kelas</span>
+                    <span class="font-bold text-gray-800">: <?= e($kelas_info['nama_kelas'] ?? '-') ?></span>
+                </div>
+                <?php $ta_now = db_row('SELECT * FROM tahun_ajaran WHERE id=:id',[':id'=>$ta_id]); ?>
+                <div class="flex gap-2">
+                    <span class="text-gray-400 w-32 flex-shrink-0">Tahun Ajaran</span>
+                    <span class="font-bold text-gray-800">: <?= e(($ta_now['nama']??'-').' Sem.'.$ta_now['semester']) ?></span>
+                </div>
+                <div class="flex gap-2">
+                    <span class="text-gray-400 w-32 flex-shrink-0">Jumlah Murid</span>
+                    <span class="font-bold" style="color:#0891b2">: <?= count($siswa_list) ?> murid</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Legend tipe -->
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+        <?php foreach ($tipe_labels as $tipe => $info): ?>
+        <div style="display:flex;align-items:center;gap:5px;background:<?= $info['bg'] ?>;border:1px solid;border-color:<?= $info['color'] ?>33;border-radius:20px;padding:4px 12px">
+            <div style="width:8px;height:8px;border-radius:50%;background:<?= $info['color'] ?>"></div>
+            <span style="font-size:.78rem;font-weight:600;color:<?= $info['color'] ?>"><?= $info['label'] ?></span>
+        </div>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if (empty($siswa_list)): ?>
+    <div class="card"><div class="card-body empty-state"><p>Tidak ada murid di kelas ini.</p></div></div>
+    <?php else: ?>
+
+    <!-- TOOLS BAR -->
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <button type="button" onclick="expandSemuaSiswa()" class="btn btn-sm btn-secondary" style="border-radius:30px">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <polyline points="6 9 12 15 18 9"/>
+            </svg>
+            Buka Semua
+        </button>
+        <button type="button" onclick="tutupSemuaSiswa()" class="btn btn-sm btn-secondary" style="border-radius:30px">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <polyline points="18 15 12 9 6 15"/>
+            </svg>
+            Tutup Semua
+        </button>
+        <div style="flex:1"></div>
+        <?php if ($is_readonly): ?>
+        <div style="display:flex;align-items:center;gap:5px;background:#fef9c3;border:1px solid #fde047;border-radius:20px;padding:4px 12px;font-size:.75rem;color:#854d0e">
+            <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+            </svg>
+            Hanya lihat
+        </div>
+        <?php endif; ?>
+        <div style="font-size:.78rem;color:#9ca3af">
+            <?= count(array_filter($siswa_list, fn($s)=>isset($existing[$s['id']]))) ?>/<?= count($siswa_list) ?> murid sudah diisi
+        </div>
+    </div>
+
+    <?php if ($can_edit): ?>
+    <form method="POST" action="/ekstrakurikuler.bulk" id="formEskul">
+        <?= csrf_field() ?>
+        <input type="hidden" name="action" value="simpan_eskul">
+        <input type="hidden" name="tahun_ajaran_id" value="<?= $ta_id ?>">
+        <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+        <?php foreach ($siswa_list as $s): ?>
+        <input type="hidden" name="siswa_ids[]" value="<?= $s['id'] ?>">
+        <?php endforeach; ?>
+    <?php endif; ?>
+
+        <div class="card" style="overflow:hidden">
+            <div class="card-header">
+                <span class="flex items-center gap-2">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                        <path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>
+                    </svg>
+                    Leger Nilai Ekstrakurikuler — <?= e($kelas_info['nama_kelas']) ?>
+                </span>
+                <?php if ($is_readonly): ?>
+                <span style="display:inline-flex;align-items:center;gap:5px;background:#fef9c3;border:1px solid #fde047;border-radius:20px;padding:4px 12px;font-size:.75rem;color:#92400e;font-weight:600">
+                    <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                    </svg>
+                    Lihat Saja
+                </span>
+                <?php else: ?>
+                <button type="submit" form="formEskul" class="btn btn-sm btn-primary" style="border-radius:30px;background:#0891b2;border-color:#0891b2">
+                    <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/>
+                    </svg>
+                    Simpan Semua
+                </button>
+                <?php endif; ?>
+            </div>
+
+            <?php foreach ($siswa_list as $i => $s): ?>
+            <?php $ex = $existing[$s['id']] ?? null; ?>
+
+            <!-- Baris header siswa -->
+            <div class="border-b" style="border-color:#e5e7eb">
+                <div style="display:flex;align-items:center;gap:10px;padding:10px 16px;background:#fafafa;cursor:pointer"
+                    onclick="toggleEskulBaris(<?= $s['id'] ?>)">
+                    <div style="width:30px;height:30px;border-radius:50%;
+                        background:linear-gradient(135deg,#0891b2,#0369a1);
+                        display:flex;align-items:center;justify-content:center;
+                        color:#fff;font-size:.7rem;font-weight:700;flex-shrink:0">
+                        <?= $i+1 ?>
+                    </div>
+                    <div style="flex:1">
+                        <div class="font-semibold text-sm text-gray-800"><?= e($s['nama_lengkap']) ?></div>
+                        <div class="text-xs text-gray-400"><?= e($s['nis']) ?></div>
+                    </div>
+
+                    <!-- Preview 3 eskul -->
+                    <div style="display:flex;gap:5px;flex-wrap:wrap">
+                        <?php foreach ($tipe_labels as $tipe => $info): ?>
+                        <?php $v = $ex ? $ex["nilai_$tipe"] : null; ?>
+                        <div style="display:flex;align-items:center;gap:3px;font-size:.7rem;
+                            background:<?= $v!==null?$info['bg']:'#f9fafb' ?>;
+                            border:1px solid <?= $v!==null?$info['color'].'44':'#e5e7eb' ?>;
+                            border-radius:12px;padding:2px 8px;color:<?= $v!==null?$info['color']:'#9ca3af' ?>">
+                            <strong><?= strtoupper(substr($tipe,0,1)) ?></strong>
+                            <?= $v !== null ? number_format((float)$v,0) : '-' ?>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <?php if ($ex): ?>
+                    <span class="badge badge-green" style="font-size:.65rem">Sudah diisi</span>
+                    <?php else: ?>
+                    <span class="badge badge-gray" style="font-size:.65rem">Belum diisi</span>
+                    <?php endif; ?>
+
+                    <svg id="chevEskul_<?= $s['id'] ?>" width="14" height="14" fill="none" stroke="#9ca3af" stroke-width="2" viewBox="0 0 24 24"
+                        style="transition:transform .2s;flex-shrink:0">
+                        <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                </div>
+
+                <!-- Konten eskul expand -->
+                <div id="eskulBody_<?= $s['id'] ?>" style="display:none;padding:16px;background:#fff">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <?php foreach ($tipe_labels as $tipe => $info): ?>
+                        <div style="border:2px solid <?= $info['color'] ?>33;border-radius:12px;overflow:hidden">
+                            <!-- Header tipe -->
+                            <div style="background:<?= $info['bg'] ?>;padding:9px 14px;border-bottom:1px solid <?= $info['color'] ?>22">
+                                <div style="font-size:.82rem;font-weight:700;color:<?= $info['color'] ?>"><?= $info['label'] ?></div>
+                            </div>
+                            <div style="padding:12px">
+                                <?php
+                                    $ro_inp = $is_readonly ? 'readonly style="background:#f9fafb;cursor:default;font-size:.82rem"' : 'style="font-size:.82rem"';
+                                    $ro_sel = $is_readonly ? 'disabled style="background:#f9fafb;cursor:default;font-size:.82rem"' : 'style="font-size:.82rem"';
+                                    $ro_num = $is_readonly ? 'readonly style="background:#f9fafb;cursor:default;font-size:.85rem"' : 'style="font-size:.85rem"';
+                                    $nama_val    = e($ex["eskul_$tipe"] ?? '');
+                                    $nilai_val   = $ex && $ex["nilai_$tipe"] !== null ? number_format((float)$ex["nilai_$tipe"],2,'.','') : '';
+                                    $pred_val    = $ex["predikat_$tipe"] ?? '';
+                                    $deskrip_val = e($ex["deskripsi_$tipe"] ?? '');
+                                ?>
+                                <!-- Nama eskul -->
+                                <div class="form-group mb-3">
+                                    <label class="form-label text-xs" style="color:<?= $info['color'] ?>">Nama Eskul</label>
+                                    <?php if ($is_readonly): ?>
+                                    <div class="form-control" style="background:#f9fafb;font-size:.82rem;color:<?= $nama_val?'#1f2937':'#9ca3af' ?>">
+                                        <?= $nama_val ?: '<em style="color:#d1d5db">—</em>' ?>
+                                    </div>
+                                    <?php else: ?>
+                                    <input type="text" name="eskul_<?= $tipe ?>_<?= $s['id'] ?>"
+                                        value="<?= $nama_val ?>"
+                                        class="form-control" style="font-size:.82rem"
+                                        placeholder="Contoh: Pramuka">
+                                    <?php endif; ?>
+                                </div>
+                                <!-- Nilai -->
+                                <div class="form-group mb-3">
+                                    <label class="form-label text-xs" style="color:<?= $info['color'] ?>">Nilai (0–100)</label>
+                                    <?php if ($is_readonly): ?>
+                                    <div class="form-control text-center font-bold"
+                                        style="background:#f9fafb;font-size:.9rem;color:<?= $nilai_val?$info['color']:'#9ca3af' ?>">
+                                        <?= $nilai_val ?: '—' ?>
+                                    </div>
+                                    <?php else: ?>
+                                    <input type="number" name="nilai_<?= $tipe ?>_<?= $s['id'] ?>"
+                                        min="0" max="100" step="0.01"
+                                        value="<?= $nilai_val ?>"
+                                        class="form-control text-center" style="font-size:.85rem"
+                                        onchange="autoPredikatEskul(<?= $s['id'] ?>,'<?= $tipe ?>')">
+                                    <?php endif; ?>
+                                </div>
+                                <!-- Predikat -->
+                                <div class="form-group mb-3">
+                                    <label class="form-label text-xs" style="color:<?= $info['color'] ?>">Predikat</label>
+                                    <?php if ($is_readonly): ?>
+                                    <div class="form-control" style="background:#f9fafb;font-size:.82rem">
+                                        <?php if ($pred_val): ?>
+                                        <span style="font-weight:700;color:<?= $info['color'] ?>"><?= e($pred_val) ?></span>
+                                        <?php else: ?><em style="color:#d1d5db">—</em><?php endif; ?>
+                                    </div>
+                                    <?php else: ?>
+                                    <select name="predikat_<?= $tipe ?>_<?= $s['id'] ?>"
+                                        id="predEskul_<?= $tipe ?>_<?= $s['id'] ?>"
+                                        class="form-control" style="font-size:.82rem">
+                                        <option value="">-- Pilih --</option>
+                                        <?php foreach ($predikat_opts as $po): ?>
+                                        <option value="<?= $po ?>" <?= $pred_val===$po?'selected':'' ?>><?= $po ?></option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                    <?php endif; ?>
+                                </div>
+                                <!-- Deskripsi -->
+                                <div class="form-group mb-0">
+                                    <label class="form-label text-xs" style="color:<?= $info['color'] ?>">Deskripsi</label>
+                                    <?php if ($is_readonly): ?>
+                                    <div class="form-control" style="background:#f9fafb;font-size:.8rem;min-height:60px;white-space:pre-wrap">
+                                        <?= $deskrip_val ?: '<em style="color:#d1d5db">—</em>' ?>
+                                    </div>
+                                    <?php else: ?>
+                                    <textarea name="deskripsi_<?= $tipe ?>_<?= $s['id'] ?>"
+                                        rows="3" class="form-control" style="font-size:.8rem"
+                                        placeholder="Deskripsi singkat partisipasi/pencapaian..."><?= $deskrip_val ?></textarea>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            </div>
+
+            <?php endforeach; ?>
+
+            <?php if ($can_edit): ?>
+            <div style="padding:12px 16px;background:#f8fafc;border-top:1px solid #e5e7eb;display:flex;justify-content:flex-end;gap:8px">
+                <button type="button" onclick="expandSemuaSiswa()" class="btn btn-secondary" style="border-radius:30px">Buka Semua</button>
+                <button type="submit" form="formEskul" class="btn btn-primary" style="border-radius:30px;background:#0891b2;border-color:#0891b2">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                        <polyline points="17 21 17 13 7 13 7 21"/>
+                    </svg>
+                    Simpan Semua
+                </button>
+            </div>
+            <?php else: ?>
+            <div style="padding:10px 16px;background:#fffbeb;border-top:1px solid #fde68a;display:flex;align-items:center;gap:8px">
+                <svg width="14" height="14" fill="none" stroke="#92400e" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
+                </svg>
+                <span style="font-size:.78rem;color:#92400e">Wali kelas hanya dapat melihat data nilai eskul. Hubungi Koordinator Eskul untuk mengubah nilai.</span>
+            </div>
+            <?php endif; ?>
+        </div>
+    <?php if ($can_edit): ?>
+    </form>
+    <?php endif; ?>
+
+    <?php endif; // siswa_list ?>
+    <?php endif; // kelas_id ?>
+
+</div>
+
+<script>
+// ── Toggle expand baris siswa ─────────────────────────────────────
+function toggleEskulBaris(sid) {
+    const body = document.getElementById('eskulBody_' + sid);
+    const chev = document.getElementById('chevEskul_' + sid);
+    if (!body) return;
+    const open = body.style.display !== 'none';
+    body.style.display = open ? 'none' : 'block';
+    if (chev) chev.style.transform = open ? 'rotate(0deg)' : 'rotate(180deg)';
+}
+
+function expandSemuaSiswa() {
+    document.querySelectorAll('[id^="eskulBody_"]').forEach(el => {
+        el.style.display = 'block';
+        const sid = el.id.replace('eskulBody_','');
+        const chev = document.getElementById('chevEskul_'+sid);
+        if (chev) chev.style.transform = 'rotate(180deg)';
+    });
+}
+
+function tutupSemuaSiswa() {
+    document.querySelectorAll('[id^="eskulBody_"]').forEach(el => {
+        el.style.display = 'none';
+        const sid = el.id.replace('eskulBody_','');
+        const chev = document.getElementById('chevEskul_'+sid);
+        if (chev) chev.style.transform = 'rotate(0deg)';
+    });
+}
+
+// ── Auto-isi predikat berdasarkan nilai ───────────────────────────
+function autoPredikatEskul(sid, tipe) {
+    <?php $s = sekolah_info(); ?>
+    const ka = <?= (float)($s['kriteria_a_min']??92) ?>;
+    const kb = <?= (float)($s['kriteria_b_min']??83) ?>;
+    const kc = <?= (float)($s['kriteria_c_min']??76) ?>;
+
+    const nilaInput = document.querySelector(`[name="nilai_${tipe}_${sid}"]`);
+    const predSelect = document.getElementById(`predEskul_${tipe}_${sid}`);
+    if (!nilaInput || !predSelect || nilaInput.value === '') return;
+
+    const n = parseFloat(nilaInput.value);
+    let pred;
+    if (n >= ka)      pred = 'Sangat Baik';
+    else if (n >= kb) pred = 'Baik';
+    else if (n >= kc) pred = 'Cukup';
+    else              pred = 'Kurang';
+
+    predSelect.value = pred;
+}
+</script>
