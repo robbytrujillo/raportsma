@@ -22,6 +22,7 @@ $semester_lbl = ($ta['semester'] ?? 1) == 1 ? 'Ganjil' : 'Genap';
 $nama_kelas_raw = $siswa['nama_kelas'] ?? '';
 $is_global      = stripos($nama_kelas_raw, 'global')  !== false;
 $is_diniyah     = stripos($nama_kelas_raw, 'diniyah') !== false;
+$lbl_judul      = $is_global ? 'STUDENT\'S PROGRESS REPORT' : 'LAPORAN HASIL BELAJAR MURID';
 
 // ── Logo ─────────────────────────────────────────────────────────────────
 if (!isset($logo_url)) {
@@ -69,20 +70,11 @@ if ($is_global) {
 }
 
 // ── Deskripsi tetap per predikat sikap ───────────────────────────────────
-$deskripsi_sikap = [
-    'spiritual' => [
-        'SANGAT BAIK' => 'Selalu melaksanakan ibadah dengan tertib, disiplin, dan penuh kekhusyu\'an. Sangat aktif dalam kegiatan keagamaan, mampu menjadi teladan bagi teman-temannya dalam kehidupan beragama.',
-        'BAIK'        => 'Sudah konsisten melaksanakan ibadah dengan tertib dan disiplin. Aktif dalam kegiatan keagamaan dan menunjukkan sikap yang baik dalam kehidupan beragama sehari-hari.',
-        'CUKUP'       => 'Cukup konsisten dalam melaksanakan ibadah. Ikut serta dalam kegiatan keagamaan, meskipun kadang perlu dorongan dari guru atau pembimbing.',
-        'KURANG'      => 'Belum konsisten dalam melaksanakan ibadah. Perlu bimbingan dan motivasi lebih lanjut untuk meningkatkan kesadaran beribadah dan partisipasi dalam kegiatan keagamaan.',
-    ],
-    'sosial' => [
-        'SANGAT BAIK' => 'Sangat disiplin, jujur, dan bertanggung jawab dalam setiap situasi. Memiliki kepedulian sosial yang tinggi, aktif berkontribusi untuk lingkungan sekitar, dan menjadi contoh yang baik bagi teman-temannya.',
-        'BAIK'        => 'Sudah menunjukkan sikap disiplin, jujur, dan tanggung jawab dengan baik. Peduli terhadap sesama dan aktif berkontribusi dalam kegiatan sosial di lingkungan sekolah.',
-        'CUKUP'       => 'Sudah mulai menunjukkan sikap disiplin dan tanggung jawab, meskipun masih perlu ditingkatkan. Cukup peduli terhadap sesama dan terkadang ikut serta dalam kegiatan sosial.',
-        'KURANG'      => 'Perlu peningkatan dalam hal disiplin, kejujuran, dan tanggung jawab. Kurang menunjukkan kepedulian terhadap sesama dan perlu lebih aktif dalam kegiatan sosial di lingkungan sekolah.',
-    ],
-];
+// Deskripsi sikap dibaca dari DB, dengan fallback default
+// Jika deskripsi_sikap_aktif=false, kosongkan array agar deskripsi tidak dicetak di rapor
+$deskripsi_sikap = ($sekolah['deskripsi_sikap_aktif'] ?? true)
+    ? $sekolah['deskripsi_sikap_arr']
+    : ['spiritual' => [], 'sosial' => []];
 
 // ── Filter halaman yang mau dicetak ──────────────────────────────────────
 // ?sub_page=1,2a,2b,3  (default: semua)
@@ -131,102 +123,105 @@ function render_header_sem(array $sekolah, string $logo_url, array $siswa, array
 ?>
 <!-- ── HEADER SEKOLAH (sama dengan raport_template.php) ── -->
 <table style="width:100%;border-bottom:3px solid #000;padding-bottom:8px;margin-bottom:6px">
-  <tr>
-    <td style="width:80px;vertical-align:middle;text-align:center">
-      <?php if ($logo_url): ?>
-        <img src="<?= $logo_url ?>" alt="Logo" style="width:70px;height:70px;object-fit:contain">
-      <?php else: ?>
-        <div style="width:70px;height:70px;border:2px solid #333;border-radius:50%;
+    <tr>
+        <td style="width:80px;vertical-align:middle;text-align:center">
+            <?php if ($logo_url): ?>
+            <img src="<?= $logo_url ?>" alt="Logo" style="width:70px;height:70px;object-fit:contain">
+            <?php else: ?>
+            <div style="width:70px;height:70px;border:2px solid #333;border-radius:50%;
               display:flex;align-items:center;justify-content:center;
               margin:0 auto;font-size:9pt;font-weight:700;color:#333;text-align:center;line-height:1.2">LOGO</div>
-      <?php endif; ?>
-    </td>
-    <td style="vertical-align:middle;text-align:center;padding:0 10px">
-      <?php if (!empty($sekolah['nama_yayasan'])): ?>
-      <div style="font-size:11pt;font-weight:600;font-family:'Times New Roman',serif">
-        <?= htmlspecialchars($sekolah['nama_yayasan']) ?>
-      </div>
-      <?php endif; ?>
-      <div style="font-size:18pt;font-weight:900;font-family:'Times New Roman',serif;
+            <?php endif; ?>
+        </td>
+        <td style="vertical-align:middle;text-align:center;padding:0 10px">
+            <?php if (!empty($sekolah['nama_yayasan'])): ?>
+            <div style="font-size:11pt;font-weight:600;font-family:'Times New Roman',serif">
+                <?= htmlspecialchars($sekolah['nama_yayasan']) ?>
+            </div>
+            <?php endif; ?>
+            <div style="font-size:18pt;font-weight:900;font-family:'Times New Roman',serif;
           text-transform:uppercase;line-height:1.1;margin:2px 0">
-        <?= htmlspecialchars($sekolah['nama_sekolah'] ?? '') ?>
-      </div>
-      <div style="font-size:9pt;font-family:'Times New Roman',serif">
-        <?= htmlspecialchars($sekolah['alamat'] ?? '') ?>
-      </div>
-      <div style="font-size:9pt;font-family:'Times New Roman',serif">
-        Telp./Fax: <?= htmlspecialchars($sekolah['telp'] ?? '') ?>
-        <?php if (!empty($sekolah['website'])): ?> | Website: <span style="color:#1a56db"><?= htmlspecialchars($sekolah['website']) ?></span><?php endif; ?>
-        <?php if (!empty($sekolah['email'])): ?> | E-mail: <span style="color:#1a56db"><?= htmlspecialchars($sekolah['email']) ?></span><?php endif; ?>
-      </div>
-    </td>
-  </tr>
+                <?= htmlspecialchars($sekolah['nama_sekolah'] ?? '') ?>
+            </div>
+            <div style="font-size:9pt;font-family:'Times New Roman',serif">
+                <?= htmlspecialchars($sekolah['alamat'] ?? '') ?>
+            </div>
+            <div style="font-size:9pt;font-family:'Times New Roman',serif">
+                Telp./Fax: <?= htmlspecialchars($sekolah['telp'] ?? '') ?>
+                <?php if (!empty($sekolah['website'])): ?> | Website: <span
+                    style="color:#1a56db"><?= htmlspecialchars($sekolah['website']) ?></span><?php endif; ?>
+                <?php if (!empty($sekolah['email'])): ?> | E-mail: <span
+                    style="color:#1a56db"><?= htmlspecialchars($sekolah['email']) ?></span><?php endif; ?>
+            </div>
+        </td>
+    </tr>
 </table>
 
 <!-- ── JUDUL ── -->
 <div style="text-align:center;margin:10px 0 4px;font-family:'Times New Roman',serif">
-  <div style="font-size:13pt;font-weight:700;text-transform:uppercase;letter-spacing:.5px">
-    <?= htmlspecialchars($judul_halaman) ?>
-  </div>
-  <div style="font-size:9pt;font-weight:400;font-style:italic"><?= $lbl_sub ?></div>
-  <div style="font-size:12pt;font-weight:700;text-transform:uppercase">
-    TAHUN PELAJARAN <?= htmlspecialchars($ta['nama'] ?? '') ?>
-  </div>
+    <div style="font-size:13pt;font-weight:700;text-transform:uppercase;letter-spacing:.5px">
+        <?= htmlspecialchars($judul_halaman) ?>
+    </div>
+    <div style="font-size:9pt;font-weight:400;font-style:italic"><?= $lbl_sub ?></div>
+    <div style="font-size:12pt;font-weight:700;text-transform:uppercase">
+        TAHUN PELAJARAN <?= htmlspecialchars($ta['nama'] ?? '') ?>
+    </div>
 </div>
 
 <!-- ── IDENTITAS SISWA — layout 2 kolom (kiri+kanan) sama dg raport_template.php ── -->
-<table style="width:100%;font-size:10.5pt;margin:10px 0 12px;
+<table style="width:100%;font-size:9pt;margin:10px 0 12px;
               font-family:'Times New Roman',serif;border-collapse:collapse">
-  <tr>
-    <td style="width:50%;vertical-align:top">
-      <table style="font-family:'Times New Roman',serif;font-size:10.5pt">
-        <tr>
-          <td style="width:160px;padding:1px 0;font-weight:600"><?= $lbl_nama ?></td>
-          <td style="width:12px">:</td>
-          <td style="font-weight:600"><?= htmlspecialchars($siswa['nama_lengkap'] ?? '') ?></td>
-        </tr>
-        <tr>
-          <td style="padding:1px 0;font-weight:600"><?= $lbl_nisn ?></td>
-          <td>:</td>
-          <td><?= htmlspecialchars(($siswa['nis'] ?? '') . ($siswa['nisn'] ? ' / '.$siswa['nisn'] : '')) ?></td>
-        </tr>
-        <tr>
-          <td style="padding:1px 0;font-weight:600"><?= $lbl_sek ?></td>
-          <td>:</td>
-          <td><?= htmlspecialchars($sekolah['nama_sekolah'] ?? '') ?></td>
-        </tr>
-        <tr>
-          <td style="padding:1px 0;font-weight:600"><?= $lbl_almt ?></td>
-          <td>:</td>
-          <td><?= htmlspecialchars($sekolah['alamat'] ?? '') ?></td>
-        </tr>
-      </table>
-    </td>
-    <td style="width:50%;vertical-align:top">
-      <table style="font-family:'Times New Roman',serif;font-size:10.5pt">
-        <tr>
-          <td style="width:180px;padding:1px 0;font-weight:600"><?= $lbl_kelas ?></td>
-          <td style="width:12px">:</td>
-          <td><?= htmlspecialchars($siswa['nama_kelas'] ?? '') ?></td>
-        </tr>
-        <tr>
-          <td style="padding:1px 0;font-weight:600"><?= $lbl_fase ?></td>
-          <td>:</td>
-          <td><?= htmlspecialchars($fase) ?></td>
-        </tr>
-        <tr>
-          <td style="padding:1px 0;font-weight:600"><?= $lbl_sem ?></td>
-          <td>:</td>
-          <td><?= htmlspecialchars($semester_text) ?></td>
-        </tr>
-        <tr>
-          <td style="padding:1px 0;font-weight:600"><?= $lbl_ta ?></td>
-          <td>:</td>
-          <td><?= htmlspecialchars($ta['nama'] ?? '') ?></td>
-        </tr>
-      </table>
-    </td>
-  </tr>
+    <tr>
+        <td style="width:50%;vertical-align:top">
+            <table style="font-family:'Times New Roman',serif;font-size:9pt">
+                <tr>
+                    <td style="width:140px;padding:1px 0;font-weight:600"><?= $lbl_nama ?></td>
+                    <td style="width:12px">:</td>
+                    <td style="font-weight:600"><?= htmlspecialchars($siswa['nama_lengkap'] ?? '') ?></td>
+                </tr>
+                <tr>
+                    <td style="padding:1px 0;font-weight:600"><?= $lbl_nisn ?></td>
+                    <td>:</td>
+                    <td><?= htmlspecialchars(($siswa['nis'] ?? '') . ($siswa['nisn'] ? ' / '.$siswa['nisn'] : '')) ?>
+                    </td>
+                </tr>
+                <tr>
+                    <td style="padding:1px 0;font-weight:600"><?= $lbl_sek ?></td>
+                    <td>:</td>
+                    <td><?= htmlspecialchars($sekolah['nama_sekolah'] ?? '') ?></td>
+                </tr>
+                <tr>
+                    <td style="padding:1px 0;font-weight:600"><?= $lbl_almt ?></td>
+                    <td>:</td>
+                    <td><?= htmlspecialchars($sekolah['alamat'] ?? '') ?></td>
+                </tr>
+            </table>
+        </td>
+        <td style="width:50%;vertical-align:top">
+            <table style="font-family:'Times New Roman',serif;font-size:9pt">
+                <tr>
+                    <td style="width:160px;padding:1px 0;font-weight:600"><?= $lbl_kelas ?></td>
+                    <td style="width:12px">:</td>
+                    <td><?= htmlspecialchars($siswa['nama_kelas'] ?? '') ?></td>
+                </tr>
+                <tr>
+                    <td style="padding:1px 0;font-weight:600"><?= $lbl_fase ?></td>
+                    <td>:</td>
+                    <td><?= htmlspecialchars($fase) ?></td>
+                </tr>
+                <tr>
+                    <td style="padding:1px 0;font-weight:600"><?= $lbl_sem ?></td>
+                    <td>:</td>
+                    <td><?= htmlspecialchars($semester_text) ?></td>
+                </tr>
+                <tr>
+                    <td style="padding:1px 0;font-weight:600"><?= $lbl_ta ?></td>
+                    <td>:</td>
+                    <td><?= htmlspecialchars($ta['nama'] ?? '') ?></td>
+                </tr>
+            </table>
+        </td>
+    </tr>
 </table>
 <?php
 }
@@ -323,18 +318,19 @@ function render_nilai_table_sem(array $nilai_arr, array $sekolah, string $sectio
         'Muatan Lokal' => 'Muatan Lokal',
     ];
 ?>
-<div style="font-weight:700;font-size:10.5pt;font-family:'Times New Roman',serif;margin:8px 0 4px"><?= htmlspecialchars($section_lbl) ?></div>
+<div style="font-weight:700;font-size:10.5pt;font-family:'Times New Roman',serif;margin:8px 0 4px">
+    <?= htmlspecialchars($section_lbl) ?></div>
 <table style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt">
-  <thead>
-    <tr style="background:#fff">
-      <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">MATA PELAJARAN</th>
-      <th style="border:1px solid #000;padding:5px 8px;text-align:center;width:50px">Angka</th>
-      <th style="border:1px solid #000;padding:5px 8px;text-align:center;width:40px">Pred.</th>
-      <th style="border:1px solid #000;padding:5px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
-    </tr>
-  </thead>
-  <tbody>
-  <?php
+    <thead>
+        <tr style="background:#fff">
+            <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">MATA PELAJARAN</th>
+            <th style="border:1px solid #000;padding:5px 8px;text-align:center;width:50px">Angka</th>
+            <th style="border:1px solid #000;padding:5px 8px;text-align:center;width:40px">Pred.</th>
+            <th style="border:1px solid #000;padding:5px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php
   $avg_sum = 0; $avg_cnt = 0;
   foreach ($slots as $slot):
       $kg = $slot['kelompok'] ?? '';
@@ -355,20 +351,25 @@ function render_nilai_table_sem(array $nilai_arr, array $sekolah, string $sectio
           $row_no++;
           if ($has) { $avg_sum += $na; $avg_cnt++; }
   ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;width:26px"><?= $row_no ?></td>
-        <td style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center;font-size:8.5pt"><?= htmlspecialchars($mi['kode_mapel'] ?? '') ?></td>
-        <td style="border:1px solid #000;padding:4px 8px">
-          <?= htmlspecialchars($nama_tampil) ?>
-          <?php if (!empty($n['_is_merged'])): ?>
-          <span style="font-size:.7em;color:#0891b2;vertical-align:super" title="Nilai dihitung otomatis dari rata-rata mapel sumber">∑</span>
-          <?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $has ? ($na > 0 ? number_format($na, 0) : '0') : '' ?></td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= htmlspecialchars($pred) ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify"><?= htmlspecialchars($desk) ?></td>
-      </tr>
-  <?php
+        <tr>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;width:26px"><?= $row_no ?></td>
+            <td style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center;font-size:8.5pt">
+                <?= htmlspecialchars($mi['kode_mapel'] ?? '') ?></td>
+            <td style="border:1px solid #000;padding:4px 8px">
+                <?= htmlspecialchars($nama_tampil) ?>
+                <?php if (!empty($n['_is_merged'])): ?>
+                <span style="font-size:.7em;color:#0891b2;vertical-align:super"
+                    title="Nilai dihitung otomatis dari rata-rata mapel sumber">∑</span>
+                <?php endif; ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                <?= $has ? ($na > 0 ? number_format($na, 0) : '0') : '' ?></td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                <?= htmlspecialchars($pred) ?></td>
+            <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                <?= htmlspecialchars($desk) ?></td>
+        </tr>
+        <?php
       else:
           // group (parent dengan sub-mapel)
           $row_no++;
@@ -387,42 +388,55 @@ function render_nilai_table_sem(array $nilai_arr, array $sekolah, string $sectio
               $c_nama_arab = trim($cmi['nama_arab'] ?? '');
               if ($has) { $avg_sum += $na; $avg_cnt++; }
   ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-size:8.5pt"><?= htmlspecialchars($cmi['kode_mapel'] ?? '') ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;padding-left:18px">
-          <?= htmlspecialchars($cmi['nama_mapel']) ?>
-          <?php if (!empty($n['_is_merged'])): ?>
-          <span style="font-size:.7em;color:#0891b2;vertical-align:super" title="Nilai dihitung otomatis dari rata-rata mapel sumber">∑</span>
-          <?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $has ? ($na > 0 ? number_format($na, 0) : '0') : '' ?></td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= htmlspecialchars($pred) ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify"><?= htmlspecialchars($desk) ?></td>
-      </tr>
-  <?php
+        <tr>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-size:8.5pt">
+                <?= htmlspecialchars($cmi['kode_mapel'] ?? '') ?></td>
+            <td style="border:1px solid #000;padding:4px 8px;padding-left:18px">
+                <?= htmlspecialchars($cmi['nama_mapel']) ?>
+                <?php if (!empty($n['_is_merged'])): ?>
+                <span style="font-size:.7em;color:#0891b2;vertical-align:super"
+                    title="Nilai dihitung otomatis dari rata-rata mapel sumber">∑</span>
+                <?php endif; ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                <?= $has ? ($na > 0 ? number_format($na, 0) : '0') : '' ?></td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                <?= htmlspecialchars($pred) ?></td>
+            <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                <?= htmlspecialchars($desk) ?></td>
+        </tr>
+        <?php
           endforeach;
       endif;
   endforeach;
   $avg_disp = $avg_cnt > 0 ? round($avg_sum / $avg_cnt, 2) : 0;
   ?>
-    <!-- Rata-rata -->
-    <tr style="font-weight:700;background:#f9f9f9">
-      <td colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">Rata-rata</td>
-      <td style="border:1px solid #000;padding:5px 8px;text-align:center"><?= $avg_cnt > 0 ? number_format($avg_disp, 1) : '' ?></td>
-      <td style="border:1px solid #000;padding:5px 8px;text-align:center"><?= $avg_cnt > 0 ? predikat_lokal($avg_disp, $krit_a, $krit_b, $krit_c) : '' ?></td>
-      <td style="border:1px solid #000;padding:5px 8px"></td>
-    </tr>
-    <!-- Kriteria -->
-    <tr style="background:#fafafa">
-      <td colspan="6" style="border:1px solid #000;padding:4px 8px;font-size:9pt;font-style:italic">
-        Kriteria: A = <?= (int)$krit_a ?>–100 &nbsp;|&nbsp; B = <?= (int)$krit_b ?>–<?= (int)$krit_a - 1 ?> &nbsp;|&nbsp; C = <?= (int)$krit_c ?>–<?= (int)$krit_b - 1 ?> &nbsp;|&nbsp; D = di bawah <?= (int)$krit_c ?>
-      </td>
-    </tr>
-  </tbody>
+        <!-- Rata-rata -->
+        <tr style="font-weight:700;background:#f9f9f9">
+            <td colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">Rata-rata</td>
+            <td style="border:1px solid #000;padding:5px 8px;text-align:center">
+                <?= $avg_cnt > 0 ? number_format($avg_disp, 1) : '' ?></td>
+            <td style="border:1px solid #000;padding:5px 8px;text-align:center">
+                <?= $avg_cnt > 0 ? predikat_lokal($avg_disp, $krit_a, $krit_b, $krit_c) : '' ?></td>
+            <td style="border:1px solid #000;padding:5px 8px"></td>
+        </tr>
+        <!-- Kriteria -->
+        <tr style="background:#fafafa">
+            <td colspan="6" style="border:1px solid #000;padding:4px 8px;font-size:9pt;font-style:italic">
+                Kriteria: A = <?= (int)$krit_a ?>–100 &nbsp;|&nbsp; B = <?= (int)$krit_b ?>–<?= (int)$krit_a - 1 ?>
+                &nbsp;|&nbsp; C = <?= (int)$krit_c ?>–<?= (int)$krit_b - 1 ?> &nbsp;|&nbsp; D = di bawah
+                <?= (int)$krit_c ?>
+            </td>
+        </tr>
+    </tbody>
 </table>
 <?php
 }
+
+// ── Shared: sikap spiritual & sosial tersedia di semua sub-halaman ────────
+$sikap_sp = $data_kokurikuler['sikap_spiritual'] ?? null;
+$sikap_so = $data_kokurikuler['sikap_sosial']    ?? null;
 
 // ── Bangun index nilai reguler (mapel_id => nilai_akhir) untuk perhitungan merger ──
 // Mencakup semua nilai siswa ini di jenis semester — termasuk mapel reguler
@@ -436,90 +450,80 @@ foreach ($nilai_list as $nv) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// HALAMAN 1 — AFEKTIF (Sikap Spiritual & Sosial)
+// HALAMAN 1 — AFEKTIF (Sikap Spiritual)
 // ═══════════════════════════════════════════════════════════════════════════
 if (show_subpage('1', $show_all, $show_pg)):
-    $sikap_sp = $data_kokurikuler['sikap_spiritual'] ?? null;
-    $sikap_so = $data_kokurikuler['sikap_sosial']    ?? null;
-    $kok_pred  = $data_kokurikuler_mapel['predikat']  ?? null;
-    $kok_na    = (float)($data_kokurikuler_mapel['nilai_akhir'] ?? 0);
 ?>
 <div class="raport-page raport-page-sem" id="raportSem1">
-<?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl, 'LAPORAN HASIL BELAJAR SEMESTER — HALAMAN AFEKTIF'); ?>
+    <?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl, $lbl_judul); ?>
 
-  <!-- A. Sikap Spiritual -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:12px 0 4px;border-left:4px solid #2563eb;padding-left:8px">A. Sikap Spiritual</div>
-  <table style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:12px">
-    <thead>
-      <tr style="background:#f0f0f0">
-        <th style="border:1px solid #000;padding:5px 10px;text-align:center;width:60px">Predikat</th>
-        <th style="border:1px solid #000;padding:5px 10px;text-align:left">Deskripsi</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td style="border:1px solid #000;padding:8px 10px;text-align:center;font-size:14pt;font-weight:900"><?= htmlspecialchars($sikap_sp ?? '-') ?></td>
-        <td style="border:1px solid #000;padding:8px 12px;text-align:justify;line-height:1.6">
-          <?= $sikap_sp ? htmlspecialchars($deskripsi_sikap['spiritual'][$sikap_sp] ?? '') : '<em style="color:#aaa">Belum diisi</em>' ?>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+    <!-- A. SIKAP -->
+    <div
+        style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 6px;text-transform:uppercase">
+        A. SIKAP</div>
 
-  <!-- B. Sikap Sosial -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:12px 0 4px;border-left:4px solid #16a34a;padding-left:8px">B. Sikap Sosial</div>
-  <table style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:12px">
-    <thead>
-      <tr style="background:#f0f0f0">
-        <th style="border:1px solid #000;padding:5px 10px;text-align:center;width:60px">Predikat</th>
-        <th style="border:1px solid #000;padding:5px 10px;text-align:left">Deskripsi</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td style="border:1px solid #000;padding:8px 10px;text-align:center;font-size:14pt;font-weight:900"><?= htmlspecialchars($sikap_so ?? '-') ?></td>
-        <td style="border:1px solid #000;padding:8px 12px;text-align:justify;line-height:1.6">
-          <?= $sikap_so ? htmlspecialchars($deskripsi_sikap['sosial'][$sikap_so] ?? '') : '<em style="color:#aaa">Belum diisi</em>' ?>
-        </td>
-      </tr>
-    </tbody>
-  </table>
+    <!-- 1. Sikap Spiritual -->
+    <div
+        style="font-size:10.5pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 4px;padding-left:6px">
+        1 &nbsp; Sikap Spritual / <em>Spiritual Aspect</em></div>
+    <table
+        style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:16px">
+        <thead>
+            <tr style="background:#f0f0f0">
+                <th style="border:1px solid #000;padding:5px 10px;text-align:center;width:120px">Predikat<br><em
+                        style="font-weight:400;font-size:8.5pt">Grade</em></th>
+                <th style="border:1px solid #000;padding:5px 10px;text-align:center">Deskripsi / <em>Description</em>
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td style="border:1px solid #000;padding:16px 10px;text-align:center">
+                    <div style="font-size:18pt;font-weight:900;text-transform:uppercase">
+                        <?= htmlspecialchars($sikap_sp ?? '-') ?></div>
+                    <?php
+          $sp_en = ['SANGAT BAIK'=>'Excellent','BAIK'=>'Good','CUKUP'=>'Fair','KURANG'=>'Poor'];
+          if ($sikap_sp && isset($sp_en[$sikap_sp])):
+          ?><div style="font-style:italic;font-size:9pt;margin-top:4px"><?= $sp_en[$sikap_sp] ?></div><?php endif; ?>
+                </td>
+                <td style="border:1px solid #000;padding:16px 12px;text-align:center;line-height:1.6">
+                    <?= $sikap_sp ? htmlspecialchars($deskripsi_sikap['spiritual'][$sikap_sp] ?? '') : '<em style="color:#aaa">Belum diisi</em>' ?>
+                </td>
+            </tr>
+        </tbody>
+    </table>
 
-  <!-- C. Kokurikuler (Profil Pelajar) -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:12px 0 4px;border-left:4px solid #d97706;padding-left:8px">C. Projek Penguatan Profil Pelajar (P5)</div>
-  <table style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:12px">
-    <thead>
-      <tr style="background:#f0f0f0">
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center">Dimensi</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:60px">Nilai</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:60px">Predikat</th>
-      </tr>
-    </thead>
-    <tbody>
-      <?php
-      $kok_dimensions = [
-          'kewargaan'      => 'Kewargaan dan Kebangsaan',
-          'argumentasi'    => 'Nalar dan Argumentasi',
-          'tanggung_jawab' => 'Tanggung Jawab',
-          'menulis'        => 'Kemampuan Menulis',
-      ];
-      foreach ($kok_dimensions as $col => $label):
-          $val  = $data_kokurikuler_mapel ? (float)($data_kokurikuler_mapel[$col] ?? 0) : null;
-          $pred = ($val !== null && $val > 0) ? predikat_lokal($val, $krit_a, $krit_b, $krit_c) : '';
-      ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 8px"><?= htmlspecialchars($label) ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700"><?= ($val !== null && $val > 0) ? number_format($val, 0) : '' ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700"><?= htmlspecialchars($pred) ?></td>
-      </tr>
-      <?php endforeach; ?>
-      <tr style="font-weight:700;background:#f9f9f9">
-        <td style="border:1px solid #000;padding:5px 8px;font-weight:700">Nilai Akhir P5</td>
-        <td style="border:1px solid #000;padding:5px 8px;text-align:center;font-weight:700;font-size:11pt"><?= ($kok_na > 0) ? number_format($kok_na, 0) : '' ?></td>
-        <td style="border:1px solid #000;padding:5px 8px;text-align:center;font-weight:700;font-size:11pt"><?= $kok_pred ? htmlspecialchars($kok_pred) : '' ?></td>
-      </tr>
-    </tbody>
-  </table>
+    <!-- 2. Sikap Sosial -->
+    <div
+        style="font-size:10.5pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 4px;padding-left:6px">
+        2 &nbsp; Sikap Sosial / <em>Social Aspect</em></div>
+    <table
+        style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:16px">
+        <thead>
+            <tr style="background:#f0f0f0">
+                <th style="border:1px solid #000;padding:5px 10px;text-align:center;width:120px">Predikat<br><em
+                        style="font-weight:400;font-size:8.5pt">Grade</em></th>
+                <th style="border:1px solid #000;padding:5px 10px;text-align:center">Deskripsi / <em>Description</em>
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td style="border:1px solid #000;padding:16px 10px;text-align:center">
+                    <div style="font-size:18pt;font-weight:900;text-transform:uppercase">
+                        <?= htmlspecialchars($sikap_so ?? '-') ?></div>
+                    <?php
+          $so_en_h1 = ['SANGAT BAIK'=>'Excellent','BAIK'=>'Good','CUKUP'=>'Fair','KURANG'=>'Poor'];
+          if ($sikap_so && isset($so_en_h1[$sikap_so])):
+          ?><div style="font-style:italic;font-size:9pt;margin-top:4px"><?= $so_en_h1[$sikap_so] ?></div>
+                    <?php endif; ?>
+                </td>
+                <td style="border:1px solid #000;padding:16px 12px;text-align:center;line-height:1.6">
+                    <?= $sikap_so ? htmlspecialchars($deskripsi_sikap['sosial'][$sikap_so] ?? '') : '<em style="color:#aaa">Belum diisi</em>' ?>
+                </td>
+            </tr>
+        </tbody>
+    </table>
 
 </div><!-- /raport-page sem1 -->
 <?php endif; // halaman 1
@@ -633,66 +637,68 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
 {
     $total_cols = 5; // No | Kode | Nama | Angka | Deskripsi
 ?>
-  <!-- ── Judul section ── -->
-  <div style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;
+<!-- ── Judul section ── -->
+<div style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;
               margin:10px 0 6px;text-transform:uppercase"><?= htmlspecialchars($judul_b) ?></div>
 
-  <table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
+<table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
     <thead>
-      <tr style="background:#fff">
-        <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:48%">
-          <?= $is_global ? 'Lesson Subject' : 'MATA PELAJARAN' ?>
-          <?php if ($is_global): ?>
-          <div style="font-weight:400;font-size:8.5pt;font-style:italic">Subjects</div>
-          <?php endif; ?>
-        </th>
-        <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
-          <?= $is_global ? 'Cognitive Score' : 'NILAI PENGETAHUAN' ?>
-        </th>
-      </tr>
-      <tr style="background:#fff">
-        <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
-        <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
-        <th style="border:1px solid #000;padding:4px 6px;text-align:left">
-          <?= $is_global ? 'Subject / <em>Mata Pelajaran</em>' : 'Nama Mata Pelajaran' ?>
-        </th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">
-          <?= $is_global ? 'Angka / <em>Score</em>' : 'Angka' ?>
-        </th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center">
-          <?= $is_global ? 'Capaian Kompetensi / <em>Competency Achievement</em>' : 'Capaian Kompetensi / Deskripsi' ?>
-        </th>
-      </tr>
+        <tr style="background:#fff">
+            <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:48%">
+                <?= $is_global ? 'Lesson Subject' : 'MATA PELAJARAN' ?>
+                <?php if ($is_global): ?>
+                <div style="font-weight:400;font-size:8.5pt;font-style:italic">Subjects</div>
+                <?php endif; ?>
+            </th>
+            <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
+                <?= $is_global ? 'Cognitive Score' : 'NILAI PENGETAHUAN' ?>
+            </th>
+        </tr>
+        <tr style="background:#fff">
+            <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
+            <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
+            <th style="border:1px solid #000;padding:4px 6px;text-align:left">
+                <?= $is_global ? 'Subject / <em>Mata Pelajaran</em>' : 'Nama Mata Pelajaran' ?>
+            </th>
+            <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">
+                <?= $is_global ? 'Angka / <em>Score</em>' : 'Angka' ?>
+            </th>
+            <th style="border:1px solid #000;padding:4px 8px;text-align:center">
+                <?= $is_global ? 'Capaian Kompetensi / <em>Competency Achievement</em>' : 'Capaian Kompetensi / Deskripsi' ?>
+            </th>
+        </tr>
     </thead>
     <tbody>
-    <?php
+        <?php
     foreach ($ordered_rows as $row):
         if ($row['type'] === 'group'):
             $kg = $row['kelompok'] ?? '';
             $kg_lbl = $kg_labels[$kg] ?? ('Kelompok '.$kg);
     ?>
-      <tr style="background:#f0f0f0">
-        <td colspan="<?= $total_cols ?>" style="border:1px solid #000;padding:4px 8px;font-weight:700;font-style:italic">
-          <?= htmlspecialchars($kg_lbl) ?>
-        </td>
-      </tr>
-    <?php
+        <tr style="background:#f0f0f0">
+            <td colspan="<?= $total_cols ?>"
+                style="border:1px solid #000;padding:4px 8px;font-weight:700;font-style:italic">
+                <?= htmlspecialchars($kg_lbl) ?>
+            </td>
+        </tr>
+        <?php
         elseif ($row['type'] === 'parent_header'):
             $na_arab = trim($row['nama_arab'] ?? '');
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?></td>
-        <td style="border:1px solid #000;padding:4px 6px"></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-          <?= htmlspecialchars($row['nama_mapel']) ?>:
-          <?php if ($na_arab): ?>
-          <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
-          <?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px"></td>
-        <td style="border:1px solid #000;padding:4px 8px"></td>
-      </tr>
-    <?php
+        <tr>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 6px"></td>
+            <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
+                <?= htmlspecialchars($row['nama_mapel']) ?>:
+                <?php if ($na_arab): ?>
+                <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
+                <?php endif; ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 6px"></td>
+            <td style="border:1px solid #000;padding:4px 8px"></td>
+        </tr>
+        <?php
         elseif ($row['type'] === 'child'):
             $mi   = $row['mi'];
             $n    = $row['nilai'];
@@ -701,26 +707,26 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
             $desk = trim($n['deskripsi'] ?? '') ?: trim($n['catatan'] ?? '');
             $na_arab = trim($mi['nama_arab'] ?? '');
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:600">
-          <?= htmlspecialchars($row['sub_label'] ?? '') ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px">
-          <?= htmlspecialchars($mi['nama_mapel']) ?>
-          <?php if ($na_arab): ?>
-          <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
-          <?php endif; ?>
-          <?php if (!empty($n['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
-          <?= $has ? number_format($na,0) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
-          <?= $has ? htmlspecialchars($desk) : '' ?>
-        </td>
-      </tr>
-    <?php
+        <tr>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:600">
+                <?= htmlspecialchars($row['sub_label'] ?? '') ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 8px">
+                <?= htmlspecialchars($mi['nama_mapel']) ?>
+                <?php if ($na_arab): ?>
+                <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
+                <?php endif; ?>
+                <?php if (!empty($n['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                <?= $has ? number_format($na,0) : '' ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                <?= $has ? htmlspecialchars($desk) : '' ?>
+            </td>
+        </tr>
+        <?php
         elseif ($row['type'] === 'single'):
             $mi   = $row['mi'];
             $n    = $row['nilai'];
@@ -729,64 +735,66 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
             $desk = trim($n['deskripsi'] ?? '') ?: trim($n['catatan'] ?? '');
             $na_arab = trim($mi['nama_arab'] ?? '');
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?></td>
-        <td style="border:1px solid #000;padding:4px 6px"></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-          <?= htmlspecialchars($mi['nama_mapel']) ?>
-          <?php if ($na_arab): ?>
-          <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
-          <?php endif; ?>
-          <?php if (!empty($n['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
-          <?= $has ? number_format($na,0) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
-          <?= $has ? htmlspecialchars($desk) : '' ?>
-        </td>
-      </tr>
-    <?php
+        <tr>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 6px"></td>
+            <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
+                <?= htmlspecialchars($mi['nama_mapel']) ?>
+                <?php if ($na_arab): ?>
+                <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
+                <?php endif; ?>
+                <?php if (!empty($n['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                <?= $has ? number_format($na,0) : '' ?>
+            </td>
+            <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                <?= $has ? htmlspecialchars($desk) : '' ?>
+            </td>
+        </tr>
+        <?php
         endif;
     endforeach;
     if (empty($ordered_rows)): ?>
-      <tr>
-        <td colspan="<?= $total_cols ?>" style="border:1px solid #000;padding:14px;text-align:center;color:#666;font-style:italic">
-          Belum ada data nilai untuk periode ini.
-        </td>
-      </tr>
-    <?php endif; ?>
+        <tr>
+            <td colspan="<?= $total_cols ?>"
+                style="border:1px solid #000;padding:14px;text-align:center;color:#666;font-style:italic">
+                Belum ada data nilai untuk periode ini.
+            </td>
+        </tr>
+        <?php endif; ?>
 
-      <!-- Rata-rata -->
-      <tr style="font-weight:700;background:#f9f9f9">
-        <td colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">
-          <?= $is_global ? 'Total Nilai / <em>Total Score</em>' : 'Rata-rata' ?>
-        </td>
-        <td style="border:1px solid #000;padding:5px 8px;text-align:center">
-          <?= $avg_nilai > 0 ? number_format($avg_nilai, 2) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:5px 8px;text-align:center;font-size:9pt;font-style:italic">
-          <?= $is_global ? 'Rata-rata / Average' : '' ?>
-          <?= $avg_nilai > 0 ? number_format($avg_nilai, 2) : '' ?>
-        </td>
-      </tr>
+        <!-- Rata-rata -->
+        <tr style="font-weight:700;background:#f9f9f9">
+            <td colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">
+                <?= $is_global ? 'Total Nilai / <em>Total Score</em>' : 'Rata-rata' ?>
+            </td>
+            <td style="border:1px solid #000;padding:5px 8px;text-align:center">
+                <?= $avg_nilai > 0 ? number_format($avg_nilai, 2) : '' ?>
+            </td>
+            <td style="border:1px solid #000;padding:5px 8px;text-align:center;font-size:9pt;font-style:italic">
+                <?= $is_global ? 'Rata-rata / Average' : '' ?>
+                <?= $avg_nilai > 0 ? number_format($avg_nilai, 2) : '' ?>
+            </td>
+        </tr>
     </tbody>
-  </table>
+</table>
 
-  <!-- Kriteria -->
-  <div style="margin-top:8px;font-family:'Times New Roman',serif;font-size:9.5pt">
+<!-- Kriteria -->
+<div style="margin-top:8px;font-family:'Times New Roman',serif;font-size:9.5pt">
     <table style="border-collapse:collapse;border:1px solid #000">
-      <tr>
-        <td style="padding:4px 10px;font-style:italic;vertical-align:top;font-weight:600;white-space:nowrap">
-          <?= $is_global ? 'Scoring Criteria / Rentang Penilaian' : 'Rentang Penilaian' ?> :
-        </td>
-        <td style="padding:4px 14px;font-style:italic;line-height:1.7">
-          A : <?= (int)$krit_a ?> - 100 &nbsp; B : <?= (int)$krit_b ?> - <?= (int)$krit_a-1 ?> &nbsp;
-          C : <?= (int)$krit_c ?> - <?= (int)$krit_b-1 ?> &nbsp; D : &lt; <?= (int)$krit_c ?>
-        </td>
-      </tr>
+        <tr>
+            <td style="padding:4px 10px;font-style:italic;vertical-align:top;font-weight:600;white-space:nowrap">
+                <?= $is_global ? 'Scoring Criteria / Rentang Penilaian' : 'Rentang Penilaian' ?> :
+            </td>
+            <td style="padding:4px 14px;font-style:italic;line-height:1.7">
+                A : <?= (int)$krit_a ?> - 100 &nbsp; B : <?= (int)$krit_b ?> - <?= (int)$krit_a-1 ?> &nbsp;
+                C : <?= (int)$krit_c ?> - <?= (int)$krit_b-1 ?> &nbsp; D : &lt; <?= (int)$krit_c ?>
+            </td>
+        </tr>
     </table>
-  </div>
+</div>
 <?php
 }
 
@@ -812,55 +820,61 @@ if (show_subpage('2a', $show_all, $show_pg)):
             $avg_2a_vals[] = (float)($rr['nilai']['nilai_akhir'] ?? 0);
         }
     }
-    $avg_2a = count($avg_2a_vals) > 0 ? round(array_sum($avg_2a_vals) / count($avg_2a_vals), 2) : 0;
+    $total_2a = array_sum($avg_2a_vals);
+    $avg_2a   = count($avg_2a_vals) > 0 ? round($total_2a / count($avg_2a_vals), 0) : 0;
     $total_cols_2a = 5;
 ?>
 <div class="raport-page raport-page-sem" id="raportSem2a">
-<?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl,
-      $is_global ? 'STUDENT\'S PROGRESS REPORT — ACADEMIC' : 'LAPORAN HASIL BELAJAR SEMESTER — AKADEMIK'); ?>
+    <?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl, $lbl_judul); ?>
 
-  <div style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;
+    <!-- B. Pengetahuan dan Keterampilan -->
+    <div style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;
               margin:10px 0 6px;text-transform:uppercase">B. PENGETAHUAN DAN KETERAMPILAN</div>
 
-  <table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
-    <thead>
-      <tr style="background:#fff">
-        <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:34%">
-          MATA PELAJARAN
-          <?php if ($is_global): ?><div style="font-weight:400;font-size:8.5pt;font-style:italic">Subject</div><?php endif; ?>
-        </th>
-        <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
-          NILAI PENGETAHUAN<?php if ($is_global): ?><br><span style="font-size:8.5pt;font-weight:400;font-style:italic">Cognitive Score</span><?php endif; ?>
-        </th>
-      </tr>
-      <tr style="background:#fff">
-        <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
-        <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
-        <th style="border:1px solid #000;padding:4px 6px;text-align:left">Nama Mata Pelajaran</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">Angka</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
-      </tr>
-    </thead>
-    <tbody>
-    <?php foreach ($rows_2a as $row):
+    <table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
+        <thead>
+            <tr style="background:#fff">
+                <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:34%">
+                    MATA PELAJARAN
+                    <?php if ($is_global): ?><div style="font-weight:400;font-size:8.5pt;font-style:italic">Subject
+                    </div><?php endif; ?>
+                </th>
+                <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
+                    NILAI PENGETAHUAN<?php if ($is_global): ?><br><span
+                        style="font-size:8.5pt;font-weight:400;font-style:italic">Cognitive Score</span><?php endif; ?>
+                </th>
+            </tr>
+            <tr style="background:#fff">
+                <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
+                <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
+                <th style="border:1px solid #000;padding:4px 6px;text-align:left">Nama Mata Pelajaran</th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">Angka</th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php foreach ($rows_2a as $row):
         if ($row['type'] === 'group'):
             $kg2a = $row['kelompok'] ?? '';
             $kg2a_lbl = $kg_labels_sem[$kg2a] ?? ('Kelompok '.$kg2a);
     ?>
-      <tr style="background:#f0f0f0">
-        <td colspan="<?= $total_cols_2a ?>" style="border:1px solid #000;padding:4px 8px;font-weight:700;font-style:italic">
-          <?= htmlspecialchars($kg2a_lbl) ?>
-        </td>
-      </tr>
-    <?php
+            <tr style="background:#f0f0f0">
+                <td colspan="<?= $total_cols_2a ?>"
+                    style="border:1px solid #000;padding:4px 8px;font-weight:700;font-style:italic">
+                    <?= htmlspecialchars($kg2a_lbl) ?>
+                </td>
+            </tr>
+            <?php
         elseif ($row['type'] === 'parent_header'):
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?></td>
-        <td style="border:1px solid #000;padding:4px 6px"></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-weight:700" colspan="3"><?= htmlspecialchars($row['nama_mapel']) ?>:</td>
-      </tr>
-    <?php
+            <tr>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $row['row_no'] ?></td>
+                <td style="border:1px solid #000;padding:4px 6px"></td>
+                <td style="border:1px solid #000;padding:4px 8px;font-weight:700" colspan="3">
+                    <?= htmlspecialchars($row['nama_mapel']) ?>:</td>
+            </tr>
+            <?php
         elseif ($row['type'] === 'child'):
             $mi2a  = $row['mi'];
             $n2a   = $row['nilai'];
@@ -868,23 +882,24 @@ if (show_subpage('2a', $show_all, $show_pg)):
             $na2a  = (float)($n2a['nilai_akhir'] ?? 0);
             $desk2a= trim($n2a['deskripsi'] ?? '') ?: trim($n2a['catatan'] ?? '');
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:600">
-          <?= htmlspecialchars($row['sub_label'] ?? '') ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px">
-          <?= htmlspecialchars($mi2a['nama_mapel']) ?>
-          <?php if (!empty($n2a['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
-          <?= $has2a ? number_format($na2a, 0) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
-          <?= $has2a ? htmlspecialchars($desk2a) : '' ?>
-        </td>
-      </tr>
-    <?php
+            <tr>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:600">
+                    <?= htmlspecialchars($row['sub_label'] ?? '') ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 8px">
+                    <?= htmlspecialchars($mi2a['nama_mapel']) ?>
+                    <?php if (!empty($n2a['_is_merged'])): ?><sup
+                        style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $has2a ? number_format($na2a, 0) : '' ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                    <?= $has2a ? htmlspecialchars($desk2a) : '' ?>
+                </td>
+            </tr>
+            <?php
         elseif ($row['type'] === 'single'):
             $mi2a  = $row['mi'];
             $n2a   = $row['nilai'];
@@ -892,54 +907,70 @@ if (show_subpage('2a', $show_all, $show_pg)):
             $na2a  = (float)($n2a['nilai_akhir'] ?? 0);
             $desk2a= trim($n2a['deskripsi'] ?? '') ?: trim($n2a['catatan'] ?? '');
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?></td>
-        <td style="border:1px solid #000;padding:4px 6px"></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-          <?= htmlspecialchars($mi2a['nama_mapel']) ?>
-          <?php if (!empty($n2a['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
-          <?= $has2a ? number_format($na2a, 0) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
-          <?= $has2a ? htmlspecialchars($desk2a) : '' ?>
-        </td>
-      </tr>
-    <?php
+            <tr>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $row['row_no'] ?></td>
+                <td style="border:1px solid #000;padding:4px 6px"></td>
+                <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
+                    <?= htmlspecialchars($mi2a['nama_mapel']) ?>
+                    <?php if (!empty($n2a['_is_merged'])): ?><sup
+                        style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $has2a ? number_format($na2a, 0) : '' ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                    <?= $has2a ? htmlspecialchars($desk2a) : '' ?>
+                </td>
+            </tr>
+            <?php
         endif;
     endforeach;
     if (empty($rows_2a)): ?>
-      <tr>
-        <td colspan="<?= $total_cols_2a ?>" style="border:1px solid #000;padding:14px;text-align:center;color:#666;font-style:italic">
-          Belum ada data nilai untuk periode ini.
-        </td>
-      </tr>
-    <?php endif; ?>
-      <tr style="font-weight:700;background:#f9f9f9">
-        <td colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">Rata-rata</td>
-        <td style="border:1px solid #000;padding:5px 8px;text-align:center">
-          <?= $avg_2a > 0 ? number_format($avg_2a, 2) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:5px 8px"></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div style="margin-top:8px;font-family:'Times New Roman',serif;font-size:9.5pt">
-    <table style="border-collapse:collapse;border:1px solid #000">
-      <tr>
-        <td style="padding:4px 10px;font-style:italic;vertical-align:top;font-weight:600;white-space:nowrap">Rentang Penilaian :</td>
-        <td style="padding:4px 14px;font-style:italic;line-height:1.7">
-          A : <?= (int)$krit_a ?> - 100 &nbsp; B : <?= (int)$krit_b ?> - <?= (int)$krit_a-1 ?> &nbsp;
-          C : <?= (int)$krit_c ?> - <?= (int)$krit_b-1 ?> &nbsp; D : &lt; <?= (int)$krit_c ?>
-        </td>
-      </tr>
+            <tr>
+                <td colspan="<?= $total_cols_2a ?>"
+                    style="border:1px solid #000;padding:14px;text-align:center;color:#666;font-style:italic">
+                    Belum ada data nilai untuk periode ini.
+                </td>
+            </tr>
+            <?php endif; ?>
+            <tr style="font-weight:700;background:#f9f9f9">
+                <td colspan="3" style="border:1px solid #000;padding:5px 10px;text-align:center">
+                    Total Nilai / <em style="font-weight:400">Total Score</em>
+                </td>
+                <td style="border:1px solid #000;padding:5px 8px;text-align:center">
+                    <?= $total_2a > 0 ? number_format($total_2a, 0) : '' ?>
+                </td>
+                <td style="border:1px solid #000;padding:0;text-align:center">
+                    <div style="display:flex;height:100%">
+                        <div
+                            style="flex:1;padding:5px 8px;border-right:1px solid #000;display:flex;align-items:center;justify-content:center">
+                            Rata-rata / <em style="font-weight:400;margin-left:3px">Average</em>
+                        </div>
+                        <div style="width:60px;padding:5px 8px;display:flex;align-items:center;justify-content:center">
+                            <?= $avg_2a > 0 ? number_format($avg_2a, 0) : '' ?>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
     </table>
-  </div>
 
-  <!-- Peringkat kelas -->
-  <div style="margin-top:10px;font-family:'Times New Roman',serif;font-size:10pt">
+    <div style="margin-top:8px;font-family:'Times New Roman',serif;font-size:9.5pt">
+        <table style="border-collapse:collapse;border:1px solid #000">
+            <tr>
+                <td style="padding:4px 10px;font-style:italic;vertical-align:top;font-weight:600;white-space:nowrap">
+                    Rentang Penilaian :</td>
+                <td style="padding:4px 14px;font-style:italic;line-height:1.7">
+                    A : <?= (int)$krit_a ?> - 100 &nbsp; B : <?= (int)$krit_b ?> - <?= (int)$krit_a-1 ?> &nbsp;
+                    C : <?= (int)$krit_c ?> - <?= (int)$krit_b-1 ?> &nbsp; D : &lt; <?= (int)$krit_c ?>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Peringkat kelas -->
+    <!-- <div style="margin-top:10px;font-family:'Times New Roman',serif;font-size:10pt">
     <table style="border:1px solid #000;border-collapse:collapse">
       <tr style="background:#f0f0f0">
         <th colspan="2" style="border:1px solid #000;padding:4px 10px;text-align:center">
@@ -956,7 +987,7 @@ if (show_subpage('2a', $show_all, $show_pg)):
         </td>
       </tr>
     </table>
-  </div>
+  </div> -->
 
 </div><!-- /raport-page sem2a -->
 <?php endif; // halaman 2a
@@ -975,57 +1006,62 @@ if ($is_diniyah && show_subpage('2b', $show_all, $show_pg)):
             $avg_2b_vals[] = (float)($rr['nilai']['nilai_akhir'] ?? 0);
         }
     }
-    $avg_2b = count($avg_2b_vals) > 0 ? round(array_sum($avg_2b_vals) / count($avg_2b_vals), 2) : 0;
+    $total_2b = array_sum($avg_2b_vals);
+    $avg_2b   = count($avg_2b_vals) > 0 ? round($total_2b / count($avg_2b_vals), 0) : 0;
 ?>
 <div class="raport-page raport-page-sem" id="raportSem2b">
-<?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl,
-      $is_global ? 'STUDENT\'S PROGRESS REPORT — DINIYAH' : 'LAPORAN HASIL BELAJAR SEMESTER — DINIYAH'); ?>
+    <?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl, $lbl_judul); ?>
 
-  <!-- ── Judul section ── -->
-  <div style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;
+    <!-- B. Pengetahuan dan Keterampilan (Diniyah) -->
+    <div style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;
               margin:10px 0 6px;text-transform:uppercase">B. PENGETAHUAN DAN KETERAMPILAN (DINIYAH)</div>
 
-  <table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
-    <thead>
-      <tr style="background:#fff">
-        <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:34%">
-          MATA PELAJARAN
-          <?php if ($is_global): ?><div style="font-weight:400;font-size:8.5pt;font-style:italic">Subject</div><?php endif; ?>
-        </th>
-        <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
-          NILAI PENGETAHUAN<?php if ($is_global): ?><br><span style="font-size:8.5pt;font-weight:400;font-style:italic">Cognitive Score</span><?php endif; ?>
-        </th>
-      </tr>
-      <tr style="background:#fff">
-        <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
-        <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
-        <th style="border:1px solid #000;padding:4px 6px;text-align:left">Nama Mata Pelajaran</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">Angka</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
-      </tr>
-    </thead>
-    <tbody>
-    <?php
+    <table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
+        <thead>
+            <tr style="background:#fff">
+                <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:34%">
+                    MATA PELAJARAN
+                    <?php if ($is_global): ?><div style="font-weight:400;font-size:8.5pt;font-style:italic">Subject
+                    </div><?php endif; ?>
+                </th>
+                <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
+                    NILAI PENGETAHUAN<?php if ($is_global): ?><br><span
+                        style="font-size:8.5pt;font-weight:400;font-style:italic">Cognitive Score</span><?php endif; ?>
+                </th>
+            </tr>
+            <tr style="background:#fff">
+                <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
+                <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
+                <th style="border:1px solid #000;padding:4px 6px;text-align:left">Nama Mata Pelajaran</th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">Angka</th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php
     $total_cols_2b = 5;
     foreach ($rows_2b as $row):
         if ($row['type'] === 'group'):
             $kg2b = $row['kelompok'] ?? '';
             $kg2b_lbl = $kg_labels_sem[$kg2b] ?? ('Kelompok '.$kg2b);
     ?>
-      <tr style="background:#f0f0f0">
-        <td colspan="<?= $total_cols_2b ?>" style="border:1px solid #000;padding:4px 8px;font-weight:700;font-style:italic">
-          <?= htmlspecialchars($kg2b_lbl) ?>
-        </td>
-      </tr>
-    <?php
+            <tr style="background:#f0f0f0">
+                <td colspan="<?= $total_cols_2b ?>"
+                    style="border:1px solid #000;padding:4px 8px;font-weight:700;font-style:italic">
+                    <?= htmlspecialchars($kg2b_lbl) ?>
+                </td>
+            </tr>
+            <?php
         elseif ($row['type'] === 'parent_header'):
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?></td>
-        <td style="border:1px solid #000;padding:4px 6px"></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-weight:700" colspan="3"><?= htmlspecialchars($row['nama_mapel']) ?>:</td>
-      </tr>
-    <?php
+            <tr>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $row['row_no'] ?></td>
+                <td style="border:1px solid #000;padding:4px 6px"></td>
+                <td style="border:1px solid #000;padding:4px 8px;font-weight:700" colspan="3">
+                    <?= htmlspecialchars($row['nama_mapel']) ?>:</td>
+            </tr>
+            <?php
         elseif ($row['type'] === 'child'):
             $mi2  = $row['mi'];
             $n2   = $row['nilai'];
@@ -1033,23 +1069,24 @@ if ($is_diniyah && show_subpage('2b', $show_all, $show_pg)):
             $na2  = (float)($n2['nilai_akhir'] ?? 0);
             $desk2= trim($n2['deskripsi'] ?? '') ?: trim($n2['catatan'] ?? '');
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:600">
-          <?= htmlspecialchars($row['sub_label'] ?? '') ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px">
-          <?= htmlspecialchars($mi2['nama_mapel']) ?>
-          <?php if (!empty($n2['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
-          <?= $has2 ? number_format($na2, 0) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
-          <?= $has2 ? htmlspecialchars($desk2) : '' ?>
-        </td>
-      </tr>
-    <?php
+            <tr>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center"></td>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:600">
+                    <?= htmlspecialchars($row['sub_label'] ?? '') ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 8px">
+                    <?= htmlspecialchars($mi2['nama_mapel']) ?>
+                    <?php if (!empty($n2['_is_merged'])): ?><sup
+                        style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $has2 ? number_format($na2, 0) : '' ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                    <?= $has2 ? htmlspecialchars($desk2) : '' ?>
+                </td>
+            </tr>
+            <?php
         elseif ($row['type'] === 'single'):
             $mi2  = $row['mi'];
             $n2   = $row['nilai'];
@@ -1057,221 +1094,304 @@ if ($is_diniyah && show_subpage('2b', $show_all, $show_pg)):
             $na2  = (float)($n2['nilai_akhir'] ?? 0);
             $desk2= trim($n2['deskripsi'] ?? '') ?: trim($n2['catatan'] ?? '');
     ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700"><?= $row['row_no'] ?></td>
-        <td style="border:1px solid #000;padding:4px 6px"></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-          <?= htmlspecialchars($mi2['nama_mapel']) ?>
-          <?php if (!empty($n2['_is_merged'])): ?><sup style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
-          <?= $has2 ? number_format($na2, 0) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
-          <?= $has2 ? htmlspecialchars($desk2) : '' ?>
-        </td>
-      </tr>
-    <?php
+            <tr>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $row['row_no'] ?></td>
+                <td style="border:1px solid #000;padding:4px 6px"></td>
+                <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
+                    <?= htmlspecialchars($mi2['nama_mapel']) ?>
+                    <?php if (!empty($n2['_is_merged'])): ?><sup
+                        style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-weight:700">
+                    <?= $has2 ? number_format($na2, 0) : '' ?>
+                </td>
+                <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt;text-align:justify">
+                    <?= $has2 ? htmlspecialchars($desk2) : '' ?>
+                </td>
+            </tr>
+            <?php
         endif;
     endforeach;
     if (empty($rows_2b)): ?>
-      <tr>
-        <td colspan="<?= $total_cols_2b ?>" style="border:1px solid #000;padding:14px;text-align:center;color:#666;font-style:italic">
-          Belum ada mapel khusus semester yang ditugaskan untuk kelas ini.
-        </td>
-      </tr>
-    <?php endif; ?>
-      <!-- Rata-rata -->
-      <tr style="font-weight:700;background:#f9f9f9">
-        <td colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center">Rata-rata</td>
-        <td style="border:1px solid #000;padding:5px 8px;text-align:center">
-          <?= $avg_2b > 0 ? number_format($avg_2b, 2) : '' ?>
-        </td>
-        <td style="border:1px solid #000;padding:5px 8px"></td>
-      </tr>
-    </tbody>
-  </table>
-
-  <!-- Kriteria -->
-  <div style="margin-top:8px;font-family:'Times New Roman',serif;font-size:9.5pt">
-    <table style="border-collapse:collapse;border:1px solid #000">
-      <tr>
-        <td style="padding:4px 10px;font-style:italic;vertical-align:top;font-weight:600;white-space:nowrap">Rentang Penilaian :</td>
-        <td style="padding:4px 14px;font-style:italic;line-height:1.7">
-          A : <?= (int)$krit_a ?> - 100 &nbsp; B : <?= (int)$krit_b ?> - <?= (int)$krit_a-1 ?> &nbsp;
-          C : <?= (int)$krit_c ?> - <?= (int)$krit_b-1 ?> &nbsp; D : &lt; <?= (int)$krit_c ?>
-        </td>
-      </tr>
+            <tr>
+                <td colspan="<?= $total_cols_2b ?>"
+                    style="border:1px solid #000;padding:14px;text-align:center;color:#666;font-style:italic">
+                    Belum ada mapel khusus semester yang ditugaskan untuk kelas ini.
+                </td>
+            </tr>
+            <?php endif; ?>
+            <!-- Total Nilai + Rata-rata -->
+            <tr style="font-weight:700;background:#f9f9f9">
+                <td colspan="3" style="border:1px solid #000;padding:5px 10px;text-align:center">
+                    Total Nilai / <em style="font-weight:400">Total Score</em>
+                </td>
+                <td style="border:1px solid #000;padding:5px 8px;text-align:center">
+                    <?= $total_2b > 0 ? number_format($total_2b, 0) : '' ?>
+                </td>
+                <td style="border:1px solid #000;padding:0;text-align:center">
+                    <div style="display:flex;height:100%">
+                        <div
+                            style="flex:1;padding:5px 8px;border-right:1px solid #000;display:flex;align-items:center;justify-content:center">
+                            Rata-rata / <em style="font-weight:400;margin-left:3px">Average</em>
+                        </div>
+                        <div style="width:60px;padding:5px 8px;display:flex;align-items:center;justify-content:center">
+                            <?= $avg_2b > 0 ? number_format($avg_2b, 0) : '' ?>
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
     </table>
-  </div>
+
+    <!-- Kriteria -->
+    <div style="margin-top:8px;font-family:'Times New Roman',serif;font-size:9.5pt">
+        <table style="border-collapse:collapse;border:1px solid #000">
+            <tr>
+                <td style="padding:4px 10px;font-style:italic;vertical-align:top;font-weight:600;white-space:nowrap">
+                    Rentang Penilaian :</td>
+                <td style="padding:4px 14px;font-style:italic;line-height:1.7">
+                    A : <?= (int)$krit_a ?> - 100 &nbsp; B : <?= (int)$krit_b ?> - <?= (int)$krit_a-1 ?> &nbsp;
+                    C : <?= (int)$krit_c ?> - <?= (int)$krit_b-1 ?> &nbsp; D : &lt; <?= (int)$krit_c ?>
+                </td>
+            </tr>
+        </table>
+    </div>
 
 </div><!-- /raport-page sem2b -->
 <?php endif; // halaman 2b
 
 // ═══════════════════════════════════════════════════════════════════════════
-// HALAMAN 3 — ESKUL + PRESTASI + CATATAN + KEHADIRAN + TTD
+// HALAMAN 3 — KOKURIKULER + ESKUL + PRESTASI + KEHADIRAN + CATATAN + TTD
 // ═══════════════════════════════════════════════════════════════════════════
 if (show_subpage('3', $show_all, $show_pg)):
-    $catatan_wali = $data_kokurikuler['catatan_wali'] ?? '';
+    $catatan_wali    = $data_kokurikuler['catatan_wali']       ?? '';
+    $catatan_kokur   = $data_kokurikuler['catatan_kokurikuler'] ?? '';
 ?>
 <div class="raport-page raport-page-sem" id="raportSem3">
-<?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl, 'LAPORAN HASIL BELAJAR SEMESTER — KEGIATAN'); ?>
+    <?php render_header_sem($sekolah, $logo_url, $siswa, $ta, $semester_lbl, $lbl_judul); ?>
 
-  <!-- D. Ekstrakurikuler -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 4px;border-left:4px solid #7c3aed;padding-left:8px">D. Ekstrakurikuler</div>
-  <table style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
-    <thead>
-      <tr style="background:#f0f0f0">
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:26px">No</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:left">Jenis Kegiatan</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:50px">Nilai</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:50px">Predikat</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:left">Keterangan</th>
-      </tr>
-    </thead>
-    <tbody>
-      <?php
-      $eskul_rows = [
-          ['label'=>'Wajib',   'nama'=>$data_eskul['eskul_wajib']    ?? null, 'nilai'=>$data_eskul['nilai_wajib']    ?? null, 'pred'=>$data_eskul['predikat_wajib']    ?? null, 'desk'=>$data_eskul['deskripsi_wajib']    ?? ''],
-          ['label'=>'Pilihan', 'nama'=>$data_eskul['eskul_pilihan']  ?? null, 'nilai'=>$data_eskul['nilai_pilihan']  ?? null, 'pred'=>$data_eskul['predikat_pilihan']  ?? null, 'desk'=>$data_eskul['deskripsi_pilihan']  ?? ''],
-          ['label'=>'Tambahan','nama'=>$data_eskul['eskul_tambahan'] ?? null, 'nilai'=>$data_eskul['nilai_tambahan'] ?? null, 'pred'=>$data_eskul['predikat_tambahan'] ?? null, 'desk'=>$data_eskul['deskripsi_tambahan'] ?? ''],
+    <!-- C. Kokurikuler -->
+    <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 3px">
+        C. KOKURIKULER / <em style="font-weight:400">Cocurricular</em>
+    </div>
+    <table
+        style="width:100%;border:1px solid #000;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
+        <tr>
+            <td style="border:1px solid #000;padding:8px 10px;min-height:40px;line-height:1.7;text-align:justify">
+                <?= $catatan_kokur ? htmlspecialchars($catatan_kokur) : '<em style="color:#aaa">Belum diisi</em>' ?>
+            </td>
+        </tr>
+    </table>
+
+    <!-- D. Ekstrakurikuler -->
+    <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 3px">
+        D. EKSTRAKURIKULER / <em style="font-weight:400">Extracurricular Activity</em>
+    </div>
+    <table
+        style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
+        <thead>
+            <tr style="background:#f0f0f0">
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:28px">NO</th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center">KEGIATAN EKSTRAKURIKULER<br><em
+                        style="font-weight:400;font-size:8.5pt">Extracurricular Activity</em></th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:70px">Predikat<br><em
+                        style="font-weight:400;font-size:8.5pt">Grade</em></th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center">Deskripsi / <em>Description</em>
+                </th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php
+      $eskul_all = [
+          $data_eskul['eskul_wajib']    ?? null,
+          $data_eskul['eskul_pilihan']  ?? null,
+          $data_eskul['eskul_tambahan'] ?? null,
       ];
-      $eskul_no = 0;
-      foreach ($eskul_rows as $er):
-          if (!$er['nama']) continue;
-          $eskul_no++;
+      $eskul_nilai = [
+          $data_eskul['nilai_wajib']    ?? null,
+          $data_eskul['nilai_pilihan']  ?? null,
+          $data_eskul['nilai_tambahan'] ?? null,
+      ];
+      $eskul_desk = [
+          $data_eskul['deskripsi_wajib']    ?? '',
+          $data_eskul['deskripsi_pilihan']  ?? '',
+          $data_eskul['deskripsi_tambahan'] ?? '',
+      ];
+      for ($ei = 0; $ei < 3; $ei++):
+          $en = $eskul_all[$ei];
+          $ev = $eskul_nilai[$ei] !== null ? number_format((float)$eskul_nilai[$ei], 0) : '-';
+          $ed = $eskul_desk[$ei] ?: '-';
       ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 8px;text-align:center"><?= $eskul_no ?></td>
-        <td style="border:1px solid #000;padding:4px 8px">
-          <span style="font-size:8.5pt;color:#666;margin-right:4px">[<?= $er['label'] ?>]</span><?= htmlspecialchars($er['nama']) ?>
-        </td>
-        <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700"><?= $er['nilai'] !== null ? number_format((float)$er['nilai'], 0) : '' ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700"><?= htmlspecialchars($er['pred'] ?? '') ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt"><?= htmlspecialchars($er['desk']) ?></td>
-      </tr>
-      <?php endforeach; ?>
-      <?php if ($eskul_no === 0): ?>
-      <tr><td colspan="5" style="border:1px solid #000;padding:8px;text-align:center;color:#aaa;font-style:italic">Tidak ada data ekstrakurikuler</td></tr>
-      <?php endif; ?>
-    </tbody>
-  </table>
+            <tr>
+                <td style="border:1px solid #000;padding:5px 8px;text-align:center"><?= $ei + 1 ?></td>
+                <td style="border:1px solid #000;padding:5px 8px"><?= $en ? htmlspecialchars($en) : '-' ?></td>
+                <td style="border:1px solid #000;padding:5px 8px;text-align:center;font-weight:700">
+                    <?= $en ? $ev : '-' ?></td>
+                <td style="border:1px solid #000;padding:5px 8px;font-size:9.5pt">
+                    <?= $en ? htmlspecialchars($ed) : '-' ?></td>
+            </tr>
+            <?php endfor; ?>
+        </tbody>
+    </table>
 
-  <!-- E. Prestasi -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 4px;border-left:4px solid #dc2626;padding-left:8px">E. Prestasi</div>
-  <table style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
-    <thead>
-      <tr style="background:#f0f0f0">
-        <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:26px">No</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:left">Prestasi / Penghargaan</th>
-        <th style="border:1px solid #000;padding:4px 8px;text-align:left">Keterangan</th>
-      </tr>
-    </thead>
-    <tbody>
-      <?php
-      $prestasi_no = 0;
-      for ($pi = 1; $pi <= 5; $pi++):
+    <!-- E. Prestasi -->
+    <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 3px">
+        E. PRESTASI / <em style="font-weight:400">Achievement</em>
+    </div>
+    <table
+        style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
+        <thead>
+            <tr style="background:#f0f0f0">
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:28px">NO</th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center">KEJUARAAN / <em
+                        style="font-weight:400">Competition</em></th>
+                <th style="border:1px solid #000;padding:4px 8px;text-align:center">KETERANGAN</th>
+            </tr>
+        </thead>
+        <tbody>
+            <?php for ($pi = 1; $pi <= 3; $pi++):
           $prest = trim($data_kokurikuler['prestasi_' . $pi] ?? '');
-          if (!$prest) continue;
-          $prestasi_no++;
+          $ket   = trim($data_kokurikuler['ket_' . $pi] ?? '');
       ?>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 8px;text-align:center"><?= $prestasi_no ?></td>
-        <td style="border:1px solid #000;padding:4px 8px"><?= htmlspecialchars($prest) ?></td>
-        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt"><?= htmlspecialchars($data_kokurikuler['ket_' . $pi] ?? '') ?></td>
-      </tr>
-      <?php endfor; ?>
-      <?php if ($prestasi_no === 0): ?>
-      <tr><td colspan="3" style="border:1px solid #000;padding:8px;text-align:center;color:#aaa;font-style:italic">Tidak ada prestasi yang dicatat</td></tr>
-      <?php endif; ?>
-    </tbody>
-  </table>
+            <tr>
+                <td style="border:1px solid #000;padding:5px 8px;text-align:center"><?= $pi ?></td>
+                <td style="border:1px solid #000;padding:5px 8px"><?= $prest ? htmlspecialchars($prest) : '-' ?></td>
+                <td style="border:1px solid #000;padding:5px 8px;font-size:9.5pt">
+                    <?= $ket ? htmlspecialchars($ket) : '-' ?></td>
+            </tr>
+            <?php endfor; ?>
+        </tbody>
+    </table>
 
-  <!-- F. Ketidakhadiran -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 4px;border-left:4px solid #0891b2;padding-left:8px">F. Ketidakhadiran</div>
-  <table style="border:1px solid #000;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
-    <thead>
-      <tr style="background:#f0f0f0">
-        <th colspan="6" style="border:1px solid #000;padding:4px 10px;text-align:center">KETIDAKHADIRAN</th>
-      </tr>
-      <tr>
-        <th style="border:1px solid #000;padding:3px 10px;text-align:center;font-size:9pt">Sakit</th>
-        <th style="border:1px solid #000;padding:3px 6px;font-size:9pt">Hari</th>
-        <th style="border:1px solid #000;padding:3px 10px;text-align:center;font-size:9pt">Izin</th>
-        <th style="border:1px solid #000;padding:3px 6px;font-size:9pt">Hari</th>
-        <th style="border:1px solid #000;padding:3px 10px;text-align:center;font-size:9pt">Tanpa Keterangan</th>
-        <th style="border:1px solid #000;padding:3px 6px;font-size:9pt">Hari</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td style="border:1px solid #000;padding:4px 10px;text-align:center"></td>
-        <td style="border:1px solid #000;padding:4px 10px;text-align:center;font-weight:700"><?= (int)($absensi['sakit'] ?? 0) ?></td>
-        <td style="border:1px solid #000;padding:4px 10px;text-align:center"></td>
-        <td style="border:1px solid #000;padding:4px 10px;text-align:center;font-weight:700"><?= (int)($absensi['izin'] ?? 0) ?></td>
-        <td style="border:1px solid #000;padding:4px 10px;text-align:center"></td>
-        <td style="border:1px solid #000;padding:4px 10px;text-align:center;font-weight:700"><?= (int)($absensi['alpa'] ?? 0) ?></td>
-      </tr>
-    </tbody>
-  </table>
+    <!-- F. Kehadiran  +  G. Catatan Wali Kelas — side by side -->
+    <table
+        style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
+        <tr>
+            <!-- F kiri -->
+            <td style="width:38%;vertical-align:top;padding-right:10px">
+                <div style="font-size:11pt;font-weight:700;margin-bottom:3px">F. KEHADIRAN / <em
+                        style="font-weight:400">Attendance</em></div>
+                <table style="border-collapse:collapse;width:100%">
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt">Sakit / <em>Sick</em></td>
+                        <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700;width:40px">
+                            <?= (int)($absensi['sakit'] ?? 0) ?: '-' ?></td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt">Izin / <em>Permit</em></td>
+                        <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700">
+                            <?= (int)($absensi['izin'] ?? 0) ?: '-' ?></td>
+                    </tr>
+                    <tr>
+                        <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt">Tanpa Keterangan /
+                            <em>Absence</em></td>
+                        <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700">
+                            <?= (int)($absensi['alpa'] ?? 0) ?: '-' ?></td>
+                    </tr>
+                </table>
+            </td>
+            <!-- G kanan -->
+            <td style="width:62%;vertical-align:top;padding-left:6px">
+                <div style="font-size:11pt;font-weight:700;margin-bottom:3px">G. CATATAN WALI KELAS / <em
+                        style="font-weight:400">Homeroom Teacher's Comment</em></div>
+                <table style="width:100%;border-collapse:collapse;margin-bottom:6px">
+                    <tr>
+                        <td
+                            style="border:1px solid #000;padding:8px 10px;min-height:40px;line-height:1.7;text-align:justify;vertical-align:top">
+                            <?= $catatan_wali ? htmlspecialchars($catatan_wali) : '<em style="color:#aaa">Belum diisi</em>' ?>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
 
-  <!-- G. Catatan Wali Kelas -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 4px;border-left:4px solid #f59e0b;padding-left:8px">G. Catatan Wali Kelas</div>
-  <table style="width:100%;border:1px solid #000;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
-    <tr>
-      <td style="border:1px solid #000;padding:8px 10px;min-height:40px;height:50px;text-align:justify;line-height:1.6">
-        <?= $catatan_wali ? htmlspecialchars($catatan_wali) : '<em style="color:#aaa">Belum diisi</em>' ?>
-      </td>
-    </tr>
-  </table>
+    <!-- H. Tanggapan Orang Tua -->
+    <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:8px 0 3px">
+        H. TANGGAPAN ORANG TUA / WALI MURID / <em style="font-weight:400">Parent's Note</em>
+    </div>
+    <table
+        style="width:100%;border:1px solid #000;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:10px">
+        <tr>
+            <td style="border:1px solid #000;padding:8px 10px;height:55px;vertical-align:top">
+                <div style="color:#bbb;font-style:italic;font-size:9pt">( Kolom ini diisi oleh orang tua / wali murid )
+                </div>
+            </td>
+        </tr>
+    </table>
 
-  <!-- H. Tanggapan Orang Tua -->
-  <div style="font-size:11pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 4px;border-left:4px solid #64748b;padding-left:8px">H. Tanggapan Orang Tua / Wali</div>
-  <table style="width:100%;border:1px solid #000;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-bottom:14px">
-    <tr>
-      <td style="border:1px solid #000;padding:8px 10px;height:60px">
-        <div style="color:#bbb;font-style:italic;font-size:9pt">( Kolom ini diisi oleh orang tua / wali murid )</div>
-      </td>
-    </tr>
-    <tr>
-      <td style="border:1px solid #000;padding:4px 10px;font-size:9pt">
-        Tanda tangan orang tua / wali : _______________________
-      </td>
-    </tr>
-  </table>
+    <!-- Skala Predikat -->
+    <div style="font-family:'Times New Roman',serif;font-size:9.5pt;line-height:1.75;margin-top:8px">
+        <div style="font-style:italic;font-weight:700;margin-bottom:1px">Skala Predikat / <em
+                style="font-weight:400">Grade Scale</em></div>
+        <div><strong>A</strong> : Sangat Baik / <em>Excellent</em></div>
+        <div><strong>B</strong> : Baik / <em>Good</em></div>
+        <div><strong>C</strong> : Cukup / <em>Fair</em></div>
+        <div><strong>D</strong> : Kurang / <em>Poor</em></div>
+    </div>
 
-  <!-- TTD Kepala Sekolah + Wali Kelas -->
-  <table style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:10pt;margin-top:10px">
-    <tr>
-      <td style="width:45%;vertical-align:top;text-align:center">
-        <div>Mengetahui,</div>
-        <div><?= $is_global ? 'Principal of SMA IHBS' : 'Kepala SMA IHBS' ?></div>
-        <div style="height:<?= ($kepsek && !empty($kepsek['tanda_tangan'])) ? 'auto' : '70px' ?>">
-          <?php if ($kepsek && !empty($kepsek['tanda_tangan'])): ?>
-            <img src="<?= UPLOAD_URL . htmlspecialchars($kepsek['tanda_tangan']) ?>" alt="TTD" style="max-height:70px;max-width:120px">
-          <?php endif; ?>
-        </div>
-        <div style="font-weight:700"><?= htmlspecialchars($kepsek['nama_lengkap'] ?? '') ?></div>
-        <?php if (!empty($kepsek['nip'])): ?>
-          <div style="font-size:9pt">NIP. <?= htmlspecialchars($kepsek['nip']) ?></div>
-        <?php endif; ?>
-      </td>
-      <td style="width:10%"></td>
-      <td style="width:45%;vertical-align:top;text-align:center">
-        <div><?= htmlspecialchars($tgl_cetak) ?></div>
-        <div><?= $is_global ? 'Homeroom Teacher' : 'Wali Kelas' ?></div>
-        <div style="height:<?= ($wali_kelas && !empty($wali_kelas['tanda_tangan'])) ? 'auto' : '70px' ?>">
-          <?php if ($wali_kelas && !empty($wali_kelas['tanda_tangan'])): ?>
-            <img src="<?= UPLOAD_URL . htmlspecialchars($wali_kelas['tanda_tangan']) ?>" alt="TTD" style="max-height:70px;max-width:120px">
-          <?php endif; ?>
-        </div>
-        <div style="font-weight:700"><?= htmlspecialchars($wali_kelas['nama_lengkap'] ?? '') ?></div>
-        <?php if (!empty($wali_kelas['nip'])): ?>
-          <div style="font-size:9pt">NIP. <?= htmlspecialchars($wali_kelas['nip']) ?></div>
-        <?php endif; ?>
-      </td>
-    </tr>
-  </table>
+    <!-- TTD: Orang Tua kiri | Wali Kelas kanan -->
+    <table
+        style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:9.5pt;margin-top:12px">
+        <!-- Baris 1: tanggal kanan, kiri kosong -->
+        <tr>
+            <td style="width:50%"></td>
+            <td style="width:50%;text-align:center;padding-left:8px">
+                <div><?= htmlspecialchars($tgl_cetak) ?></div>
+            </td>
+        </tr>
+        <!-- Baris 2: label sejajar -->
+        <tr>
+            <td style="width:50%;vertical-align:top;padding-right:8px">
+                Orang Tua Murid / <em>Parent</em>
+            </td>
+            <td style="width:50%;vertical-align:top;text-align:center;padding-left:8px">
+                <div><?= $is_global ? 'Wali Kelas / <em>Homeroom Teacher</em>' : 'Wali Kelas' ?></div>
+            </td>
+        </tr>
+        <!-- Baris 2: area TTD -->
+        <tr>
+            <td style="width:50%;vertical-align:bottom;padding-right:8px;padding-top:50px">
+                <div style="border-top:1px solid #000;width:160px;padding-top:2px"></div>
+            </td>
+            <td style="width:50%;vertical-align:top;text-align:center;padding-left:8px">
+                <div style="min-height:65px;display:flex;align-items:center;justify-content:center">
+                    <?php if ($wali_kelas && !empty($wali_kelas['tanda_tangan'])): ?>
+                    <img src="<?= UPLOAD_URL . htmlspecialchars($wali_kelas['tanda_tangan']) ?>" alt="TTD"
+                        style="max-height:65px;max-width:120px">
+                    <?php endif; ?>
+                </div>
+                <div style="font-weight:700"><?= htmlspecialchars($wali_kelas['nama_lengkap'] ?? '') ?></div>
+                <?php if (!empty($wali_kelas['nip'])): ?>
+                <div style="font-size:9pt">NIP. <?= htmlspecialchars($wali_kelas['nip']) ?></div>
+                <?php endif; ?>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Kepala Sekolah — tengah halaman -->
+    <table
+        style="width:100%;border-collapse:collapse;font-family:'Times New Roman',serif;font-size:9.5pt;margin-top:16px">
+        <tr>
+            <td style="width:25%"></td>
+            <td style="width:50%;text-align:center;vertical-align:top">
+                <div><?= $is_global ? 'Mengetahui / <em>Approved by,</em>' : 'Mengetahui,' ?></div>
+                <div><?= $is_global ? 'Kepala SMA IHBS / <em>Principal</em>' : 'Kepala SMA IHBS' ?></div>
+                <div style="min-height:65px;display:flex;align-items:center;justify-content:center">
+                    <?php if ($kepsek && !empty($kepsek['tanda_tangan'])): ?>
+                    <img src="<?= UPLOAD_URL . htmlspecialchars($kepsek['tanda_tangan']) ?>" alt="TTD"
+                        style="max-height:65px;max-width:120px">
+                    <?php endif; ?>
+                </div>
+                <div style="font-weight:700"><?= htmlspecialchars($kepsek['nama_lengkap'] ?? '') ?></div>
+                <?php if (!empty($kepsek['nip'])): ?>
+                <div style="font-size:9pt">NIP. <?= htmlspecialchars($kepsek['nip']) ?></div>
+                <?php endif; ?>
+            </td>
+            <td style="width:25%"></td>
+        </tr>
+    </table>
 
 </div><!-- /raport-page sem3 -->
 <?php endif; // halaman 3

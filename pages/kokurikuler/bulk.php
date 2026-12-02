@@ -145,6 +145,31 @@ if (isset($_GET['export']) && $_GET['export'] === 'prestasi' && $kelas_id && $ta
     exit;
 }
 
+// ── POST: simpan deskripsi sikap dari halaman kokurikuler ─────────────────
+if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='simpan_desk_sikap_kok') {
+    if (!verify_csrf()) { flash('error','Token tidak valid.'); header('Location: /kokurikuler.bulk?ta='.$ta_id.'&kelas='.$kelas_id.'&tab=prestasi'); exit; }
+    $desk = ['spiritual'=>[],'sosial'=>[]];
+    foreach (['SANGAT BAIK','BAIK','CUKUP','KURANG'] as $pred) {
+        $k = strtolower(str_replace(' ','_',$pred));
+        $desk['spiritual'][$pred] = trim($_POST['sp_'.$k] ?? '');
+        $desk['sosial'][$pred]    = trim($_POST['so_'.$k] ?? '');
+    }
+    $aktif = isset($_POST['deskripsi_sikap_aktif']) ? 1 : 0;
+    $exists = db_row('SELECT id FROM sekolah_info LIMIT 1');
+    if ($exists) {
+        db_execute('UPDATE sekolah_info SET deskripsi_sikap=:ds, deskripsi_sikap_aktif=:ak WHERE id=:id',
+            [':ds'=>json_encode($desk,JSON_UNESCAPED_UNICODE),':ak'=>$aktif,':id'=>$exists['id']]);
+    } else {
+        db_execute('INSERT INTO sekolah_info (deskripsi_sikap,deskripsi_sikap_aktif) VALUES (:ds,:ak)',
+            [':ds'=>json_encode($desk,JSON_UNESCAPED_UNICODE),':ak'=>$aktif]);
+    }
+    // Bust sekolah_info cache
+    flash('success','Deskripsi sikap berhasil disimpan.');
+    $p_ta = (int)($_POST['tahun_ajaran_id']??$ta_id);
+    $p_kelas = (int)($_POST['kelas_id']??$kelas_id);
+    header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=prestasi#desk-sikap'); exit;
+}
+
 // ── IMPORT EXCEL: Tab Komponen ────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='import_komponen') {
     if (!verify_csrf()) { flash('error','Token tidak valid.'); header('Location: /kokurikuler.bulk?ta='.$ta_id.'&kelas='.$kelas_id.'&tab=komponen'); exit; }
@@ -152,10 +177,15 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='import_komp
     $p_kelas = (int)($_POST['kelas_id']??0);
     $file = $_FILES['file_import'] ?? null;
     if (!$file || $file['error'] !== UPLOAD_ERR_OK) { flash('error','File tidak valid.'); header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=komponen'); exit; }
-    $rows = excel_parse($file, 3);
+    try { $rows = excel_parse($file, 4); } catch (\Throwable $e) {
+        flash('error','Gagal membaca file Excel: '.$e->getMessage());
+        header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=komponen'); exit;
+    }
+    if (!empty($rows['error'])) { flash('error', $rows['error']); header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=komponen'); exit; }
+    if (isset($rows['rows'])) $rows = $rows['rows'];
     $saved = $skipped = 0;
     foreach ($rows as $row) {
-        $nis = trim($row[1] ?? '');
+        $nis = ltrim(trim($row[1] ?? ''), "'");
         if (!$nis) continue;
         $siswa = db_row("SELECT u.id FROM users u INNER JOIN siswa s ON s.user_id=u.id WHERE s.nis=:nis AND s.kelas_id=:kid",[':nis'=>$nis,':kid'=>$p_kelas]);
         if (!$siswa) { $skipped++; continue; }
@@ -167,18 +197,20 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='import_komp
         $komp = array_filter([$kew,$arg,$tj,$men], fn($v)=>$v!==null);
         $na   = count($komp)>0 ? round(array_sum($komp)/count($komp),2) : null;
         $pred = $na!==null ? kok_predikat($na,$sekolah_cfg) : null;
-        db_execute(
-            "INSERT INTO kokurikuler_mapel (siswa_user_id,kelas_id,tahun_ajaran_id,kewargaan,argumentasi,tanggung_jawab,menulis,nilai_akhir,predikat,updated_by)
-             VALUES (:sid,:kid,:ta,:kew,:arg,:tj,:men,:na,:pred,:uid)
-             ON DUPLICATE KEY UPDATE kewargaan=VALUES(kewargaan),argumentasi=VALUES(argumentasi),
-             tanggung_jawab=VALUES(tanggung_jawab),menulis=VALUES(menulis),
-             nilai_akhir=VALUES(nilai_akhir),predikat=VALUES(predikat),updated_by=VALUES(updated_by)",
-            [':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta,':kew'=>$kew,':arg'=>$arg,
-             ':tj'=>$tj,':men'=>$men,':na'=>$na,':pred'=>$pred,':uid'=>$user['id']]
-        );
-        $saved++;
+        try {
+            db_execute(
+                "INSERT INTO kokurikuler_mapel (siswa_user_id,kelas_id,tahun_ajaran_id,kewargaan,argumentasi,tanggung_jawab,menulis,nilai_akhir,predikat,updated_by)
+                 VALUES (:sid,:kid,:ta,:kew,:arg,:tj,:men,:na,:pred,:uid)
+                 ON DUPLICATE KEY UPDATE kewargaan=VALUES(kewargaan),argumentasi=VALUES(argumentasi),
+                 tanggung_jawab=VALUES(tanggung_jawab),menulis=VALUES(menulis),
+                 nilai_akhir=VALUES(nilai_akhir),predikat=VALUES(predikat),updated_by=VALUES(updated_by)",
+                [':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta,':kew'=>$kew,':arg'=>$arg,
+                 ':tj'=>$tj,':men'=>$men,':na'=>$na,':pred'=>$pred,':uid'=>$user['id']]
+            );
+            $saved++;
+        } catch (\Throwable $e) { $skipped++; error_log('import_komponen row error: '.$e->getMessage()); }
     }
-    flash('success',"Import komponen: $saved murid diperbarui".($skipped?" ($skipped NIS tidak ditemukan)":'').'.');
+    flash('success',"Import komponen: $saved murid diperbarui".($skipped?" ($skipped gagal/tidak ditemukan)":'').'.');
     header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=komponen'); exit;
 }
 
@@ -189,10 +221,15 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='import_pres
     $p_kelas = (int)($_POST['kelas_id']??0);
     $file = $_FILES['file_import'] ?? null;
     if (!$file || $file['error'] !== UPLOAD_ERR_OK) { flash('error','File tidak valid.'); header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=prestasi'); exit; }
-    $rows = excel_parse($file, 3);
+    try { $rows = excel_parse($file, 4); } catch (\Throwable $e) {
+        flash('error','Gagal membaca file Excel: '.$e->getMessage());
+        header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=prestasi'); exit;
+    }
+    if (!empty($rows['error'])) { flash('error', $rows['error']); header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=prestasi'); exit; }
+    if (isset($rows['rows'])) $rows = $rows['rows'];
     $saved = $skipped = 0;
     foreach ($rows as $row) {
-        $nis = trim($row[1] ?? '');
+        $nis = ltrim(trim($row[1] ?? ''), "'");
         if (!$nis) continue;
         $siswa = db_row("SELECT u.id FROM users u INNER JOIN siswa s ON s.user_id=u.id WHERE s.nis=:nis AND s.kelas_id=:kid",[':nis'=>$nis,':kid'=>$p_kelas]);
         if (!$siswa) { $skipped++; continue; }
@@ -200,28 +237,30 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='import_pres
         $ss = trim($row[14]??''); $so = trim($row[15]??'');
         if (!in_array($ss,$predikat_opts)) $ss = null;
         if (!in_array($so,$predikat_opts)) $so = null;
-        db_execute(
-            "INSERT INTO kokurikuler (siswa_user_id,kelas_id,tahun_ajaran_id,
-             prestasi_1,ket_1,prestasi_2,ket_2,prestasi_3,ket_3,prestasi_4,ket_4,prestasi_5,ket_5,
-             catatan_wali,sikap_spiritual,sikap_sosial,updated_by)
-             VALUES (:sid,:kid,:ta,:p1,:k1,:p2,:k2,:p3,:k3,:p4,:k4,:p5,:k5,:cw,:ss,:so,:uid)
-             ON DUPLICATE KEY UPDATE
-             prestasi_1=VALUES(prestasi_1),ket_1=VALUES(ket_1),prestasi_2=VALUES(prestasi_2),ket_2=VALUES(ket_2),
-             prestasi_3=VALUES(prestasi_3),ket_3=VALUES(ket_3),prestasi_4=VALUES(prestasi_4),ket_4=VALUES(ket_4),
-             prestasi_5=VALUES(prestasi_5),ket_5=VALUES(ket_5),
-             catatan_wali=VALUES(catatan_wali),sikap_spiritual=VALUES(sikap_spiritual),
-             sikap_sosial=VALUES(sikap_sosial),updated_by=VALUES(updated_by)",
-            [':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta,
-             ':p1'=>trim($row[3]??''),':k1'=>trim($row[4]??''),
-             ':p2'=>trim($row[5]??''),':k2'=>trim($row[6]??''),
-             ':p3'=>trim($row[7]??''),':k3'=>trim($row[8]??''),
-             ':p4'=>trim($row[9]??''),':k4'=>trim($row[10]??''),
-             ':p5'=>trim($row[11]??''),':k5'=>trim($row[12]??''),
-             ':cw'=>trim($row[13]??''),':ss'=>$ss,':so'=>$so,':uid'=>$user['id']]
-        );
-        $saved++;
+        try {
+            db_execute(
+                "INSERT INTO kokurikuler (siswa_user_id,kelas_id,tahun_ajaran_id,
+                 prestasi_1,ket_1,prestasi_2,ket_2,prestasi_3,ket_3,prestasi_4,ket_4,prestasi_5,ket_5,
+                 catatan_wali,sikap_spiritual,sikap_sosial,updated_by)
+                 VALUES (:sid,:kid,:ta,:p1,:k1,:p2,:k2,:p3,:k3,:p4,:k4,:p5,:k5,:cw,:ss,:so,:uid)
+                 ON DUPLICATE KEY UPDATE
+                 prestasi_1=VALUES(prestasi_1),ket_1=VALUES(ket_1),prestasi_2=VALUES(prestasi_2),ket_2=VALUES(ket_2),
+                 prestasi_3=VALUES(prestasi_3),ket_3=VALUES(ket_3),prestasi_4=VALUES(prestasi_4),ket_4=VALUES(ket_4),
+                 prestasi_5=VALUES(prestasi_5),ket_5=VALUES(ket_5),
+                 catatan_wali=VALUES(catatan_wali),sikap_spiritual=VALUES(sikap_spiritual),
+                 sikap_sosial=VALUES(sikap_sosial),updated_by=VALUES(updated_by)",
+                [':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta,
+                 ':p1'=>trim($row[3]??''),':k1'=>trim($row[4]??''),
+                 ':p2'=>trim($row[5]??''),':k2'=>trim($row[6]??''),
+                 ':p3'=>trim($row[7]??''),':k3'=>trim($row[8]??''),
+                 ':p4'=>trim($row[9]??''),':k4'=>trim($row[10]??''),
+                 ':p5'=>trim($row[11]??''),':k5'=>trim($row[12]??''),
+                 ':cw'=>trim($row[13]??''),':ss'=>$ss,':so'=>$so,':uid'=>$user['id']]
+            );
+            $saved++;
+        } catch (\Throwable $e) { $skipped++; error_log('import_prestasi row error: '.$e->getMessage()); }
     }
-    flash('success',"Import prestasi: $saved murid diperbarui".($skipped?" ($skipped NIS tidak ditemukan)":'').'.');
+    flash('success',"Import prestasi: $saved murid diperbarui".($skipped?" ($skipped gagal/tidak ditemukan)":'').'.');
     header('Location: /kokurikuler.bulk?ta='.$p_ta.'&kelas='.$p_kelas.'&tab=prestasi'); exit;
 }
 
@@ -254,10 +293,13 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='simpan_koku
         );
         // Prestasi & catatan (boleh kosong semua)
         $p = []; for ($i=1;$i<=5;$i++) { $p["p$i"]=trim($_POST["prestasi_{$i}_$sid"]??''); $p["k$i"]=trim($_POST["ket_{$i}_$sid"]??''); }
-        $cw = trim($_POST["catatan_wali_$sid"]??'');
+        $cw  = trim($_POST["catatan_wali_$sid"]??'');
+        $ckk = trim($_POST["catatan_kokurikuler_$sid"]??'');
         $ss = $_POST["sikap_spiritual_$sid"]??null; $so = $_POST["sikap_sosial_$sid"]??null;
         if (!in_array($ss,$predikat_opts)) $ss=null;
         if (!in_array($so,$predikat_opts)) $so=null;
+        // Simpan kokurikuler — dua tahap:
+        // Tahap 1: kolom inti yang selalu ada (tanpa catatan_kokurikuler agar aman jika kolom belum ada)
         db_execute(
             "INSERT INTO kokurikuler (siswa_user_id,kelas_id,tahun_ajaran_id,
              prestasi_1,ket_1,prestasi_2,ket_2,prestasi_3,ket_3,prestasi_4,ket_4,prestasi_5,ket_5,
@@ -267,14 +309,22 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='simpan_koku
              prestasi_1=VALUES(prestasi_1),ket_1=VALUES(ket_1),prestasi_2=VALUES(prestasi_2),ket_2=VALUES(ket_2),
              prestasi_3=VALUES(prestasi_3),ket_3=VALUES(ket_3),prestasi_4=VALUES(prestasi_4),ket_4=VALUES(ket_4),
              prestasi_5=VALUES(prestasi_5),ket_5=VALUES(ket_5),
-             catatan_wali=VALUES(catatan_wali),sikap_spiritual=VALUES(sikap_spiritual),
-             sikap_sosial=VALUES(sikap_sosial),updated_by=VALUES(updated_by)",
+             catatan_wali=VALUES(catatan_wali),
+             sikap_spiritual=VALUES(sikap_spiritual),sikap_sosial=VALUES(sikap_sosial),updated_by=VALUES(updated_by)",
             [':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta,
              ':p1'=>$p['p1'],':k1'=>$p['k1'],':p2'=>$p['p2'],':k2'=>$p['k2'],
              ':p3'=>$p['p3'],':k3'=>$p['k3'],':p4'=>$p['p4'],':k4'=>$p['k4'],
              ':p5'=>$p['p5'],':k5'=>$p['k5'],
              ':cw'=>$cw,':ss'=>$ss,':so'=>$so,':uid'=>$user['id']]
         );
+        // Tahap 2: update catatan_kokurikuler secara terpisah (kolom baru, mungkin belum ada)
+        try {
+            db_execute(
+                "UPDATE kokurikuler SET catatan_kokurikuler=:ckk
+                 WHERE siswa_user_id=:sid AND kelas_id=:kid AND tahun_ajaran_id=:ta",
+                [':ckk'=>$ckk,':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta]
+            );
+        } catch (\Throwable $e) { /* kolom belum ada — abaikan */ }
         $saved++;
     }
     $back_tab = $_POST['active_tab'] ?? 'komponen';
@@ -585,6 +635,92 @@ $qs_base = '?ta='.$ta_id.'&kelas='.$kelas_id;
                 </button>
             </div>
 
+            <!-- Card CRUD Deskripsi Sikap — satu kali di atas daftar murid -->
+            <?php
+            $ref_ds      = $sekolah_cfg['deskripsi_sikap_arr'] ?? [];
+            $ref_aktif   = $sekolah_cfg['deskripsi_sikap_aktif'] ?? true;
+            $pred_keys_r = ['SANGAT BAIK'=>'sangat_baik','BAIK'=>'baik','CUKUP'=>'cukup','KURANG'=>'kurang'];
+            ?>
+            <div id="desk-sikap" style="margin:12px 16px;border:1px solid #fde68a;border-radius:10px;overflow:hidden">
+              <div style="background:#fef9ec;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #fde68a">
+                <div style="font-weight:700;font-size:.85rem;color:#92400e">📋 Deskripsi Sikap Spiritual &amp; Sosial</div>
+                <div style="display:flex;align-items:center;gap:10px">
+                  <span style="font-size:.75rem;color:<?= $ref_aktif?'#16a34a':'#dc2626' ?>;font-weight:600">
+                    <?= $ref_aktif ? '● Aktif' : '○ Nonaktif' ?>
+                  </span>
+                  <button type="button" onclick="toggleDeskSikap()" style="font-size:.72rem;padding:3px 10px;border:1px solid #d97706;background:#fff;border-radius:20px;cursor:pointer;color:#92400e">
+                    Edit / Ubah
+                  </button>
+                </div>
+              </div>
+              <!-- Mode baca (default) -->
+              <div id="deskSikapView" style="padding:10px 14px">
+                <table style="width:100%;border-collapse:collapse;font-size:.75rem">
+                  <tr style="background:#fef3c7">
+                    <th style="border:1px solid #fcd34d;padding:3px 8px;text-align:center;width:90px">Predikat</th>
+                    <th style="border:1px solid #fcd34d;padding:3px 8px">Spiritual</th>
+                    <th style="border:1px solid #fcd34d;padding:3px 8px">Sosial</th>
+                  </tr>
+                  <?php foreach (['SANGAT BAIK','BAIK','CUKUP','KURANG'] as $pred): ?>
+                  <tr>
+                    <td style="border:1px solid #fcd34d;padding:3px 8px;font-weight:700;text-align:center;vertical-align:top"><?= $pred ?></td>
+                    <td style="border:1px solid #fcd34d;padding:3px 8px;vertical-align:top;line-height:1.5"><?= htmlspecialchars($ref_ds['spiritual'][$pred] ?? '') ?></td>
+                    <td style="border:1px solid #fcd34d;padding:3px 8px;vertical-align:top;line-height:1.5"><?= htmlspecialchars($ref_ds['sosial'][$pred] ?? '') ?></td>
+                  </tr>
+                  <?php endforeach; ?>
+                </table>
+              </div>
+              <!-- Mode edit (tersembunyi) -->
+              <div id="deskSikapEdit" style="display:none;padding:10px 14px">
+                <form method="POST">
+                  <?= csrf_field() ?>
+                  <input type="hidden" name="action" value="simpan_desk_sikap_kok">
+                  <input type="hidden" name="tahun_ajaran_id" value="<?= $ta_id ?>">
+                  <input type="hidden" name="kelas_id" value="<?= $kelas_id ?>">
+                  <table style="width:100%;border-collapse:collapse;font-size:.8rem;margin-bottom:10px">
+                    <tr style="background:#fef3c7">
+                      <th style="border:1px solid #fcd34d;padding:4px 8px;width:90px">Predikat</th>
+                      <th style="border:1px solid #fcd34d;padding:4px 8px">Deskripsi Spiritual</th>
+                      <th style="border:1px solid #fcd34d;padding:4px 8px">Deskripsi Sosial</th>
+                    </tr>
+                    <?php foreach (['SANGAT BAIK','BAIK','CUKUP','KURANG'] as $pred): $pk = $pred_keys_r[$pred]; ?>
+                    <tr>
+                      <td style="border:1px solid #fcd34d;padding:4px 8px;font-weight:700;vertical-align:top;padding-top:8px"><?= $pred ?></td>
+                      <td style="border:1px solid #fcd34d;padding:4px 6px">
+                        <textarea name="sp_<?= $pk ?>" rows="3" class="form-control" style="font-size:.78rem;line-height:1.5"><?= htmlspecialchars($ref_ds['spiritual'][$pred] ?? '') ?></textarea>
+                      </td>
+                      <td style="border:1px solid #fcd34d;padding:4px 6px">
+                        <textarea name="so_<?= $pk ?>" rows="3" class="form-control" style="font-size:.78rem;line-height:1.5"><?= htmlspecialchars($ref_ds['sosial'][$pred] ?? '') ?></textarea>
+                      </td>
+                    </tr>
+                    <?php endforeach; ?>
+                  </table>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                    <label style="display:flex;align-items:center;gap:6px;font-size:.8rem;cursor:pointer">
+                      <input type="checkbox" name="deskripsi_sikap_aktif" value="1" <?= $ref_aktif?'checked':'' ?> style="accent-color:#16a34a;width:14px;height:14px">
+                      Aktif di rapor &amp; form
+                    </label>
+                    <div style="display:flex;gap:8px">
+                      <button type="button" onclick="toggleDeskSikap()" style="padding:5px 14px;border:1px solid #d1d5db;background:#fff;border-radius:20px;font-size:.78rem;cursor:pointer">
+                        Batal
+                      </button>
+                      <button type="submit" class="btn btn-primary" style="padding:5px 16px;border-radius:20px;font-size:.78rem">
+                        💾 Simpan Deskripsi
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              </div>
+            </div>
+            <script>
+            function toggleDeskSikap() {
+                var v = document.getElementById('deskSikapView');
+                var e = document.getElementById('deskSikapEdit');
+                if (e.style.display === 'none') { v.style.display='none'; e.style.display='block'; }
+                else { v.style.display='block'; e.style.display='none'; }
+            }
+            </script>
+
             <?php foreach ($siswa_list as $i => $s): ?>
             <?php $kd = $existing_kok[$s['id']] ?? null; ?>
             <div class="border-b" style="border-color:#f3f4f6">
@@ -657,6 +793,16 @@ $qs_base = '?ta='.$ta_id.'&kelas='.$kelas_id;
                         </div>
                         <!-- CATATAN & SIKAP -->
                         <div>
+                            <h4 style="font-size:.85rem;font-weight:700;color:#374151;margin-bottom:8px;display:flex;align-items:center;gap:5px">
+                                <svg width="13" height="13" fill="none" stroke="#f97316" stroke-width="2" viewBox="0 0 24 24">
+                                    <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                                    <polyline points="14 2 14 8 20 8"/>
+                                </svg>
+                                Kokurikuler <span style="font-size:.7rem;font-weight:400;color:#9ca3af">(C. pada rapor)</span>
+                            </h4>
+                            <textarea name="catatan_kokurikuler_<?= $s['id'] ?>" rows="3"
+                                class="form-control text-sm mb-3"
+                                placeholder="Narasi kegiatan kokurikuler murid..."><?= e($kd['catatan_kokurikuler'] ?? '') ?></textarea>
                             <h4 style="font-size:.85rem;font-weight:700;color:#374151;margin-bottom:8px;display:flex;align-items:center;gap:5px">
                                 <svg width="13" height="13" fill="none" stroke="#f97316" stroke-width="2" viewBox="0 0 24 24">
                                     <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>

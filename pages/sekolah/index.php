@@ -1,14 +1,37 @@
 <?php
 /**
  * pages/sekolah/index.php
- * Pengaturan Informasi Sekolah â€" admin
+ * Pengaturan Informasi Sekolah ï¿½" admin
  */
 require_role(['admin','super_admin']);
 
 $errors = [];
 $sekolah = sekolah_info();
 
-// â"€â"€ Handle POST â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
+// ï¿½"ï¿½ï¿½"ï¿½ Handle POST ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½ï¿½"ï¿½
+// â”€â”€ Handle POST: simpan deskripsi sikap â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'simpan_deskripsi_sikap') {
+    if (!verify_csrf()) { flash('error','Token tidak valid.'); header('Location:/sekolah'); exit; }
+    $desk = ['spiritual' => [], 'sosial' => []];
+    foreach (['SANGAT BAIK','BAIK','CUKUP','KURANG'] as $pred) {
+        $k = strtolower(str_replace(' ','_',$pred));
+        $desk['spiritual'][$pred] = trim($_POST['sp_'.$k] ?? '');
+        $desk['sosial'][$pred]    = trim($_POST['so_'.$k] ?? '');
+    }
+    $aktif = isset($_POST['deskripsi_sikap_aktif']) ? 1 : 0;
+    $exists = db_row('SELECT id FROM sekolah_info LIMIT 1');
+    if ($exists) {
+        db_execute('UPDATE sekolah_info SET deskripsi_sikap=:ds, deskripsi_sikap_aktif=:ak WHERE id=:id',
+            [':ds'=>json_encode($desk, JSON_UNESCAPED_UNICODE), ':ak'=>$aktif, ':id'=>$exists['id']]);
+    } else {
+        db_execute('INSERT INTO sekolah_info (deskripsi_sikap, deskripsi_sikap_aktif) VALUES (:ds,:ak)',
+            [':ds'=>json_encode($desk, JSON_UNESCAPED_UNICODE), ':ak'=>$aktif]);
+    }
+    flash('success','Deskripsi sikap berhasil disimpan.');
+    header('Location:/sekolah#deskripsi-sikap'); exit;
+}
+
+// â”€â”€ Handle POST: simpan info sekolah â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!verify_csrf()) { $errors[] = 'Token tidak valid.'; }
     else {
@@ -223,6 +246,7 @@ $s = $sekolah;
                             <span class="text-sm text-gray-400">-<?= (int)($s['kriteria_b_min'] ?? 83) - 1 ?></span>
                         </div>
                     </div>
+                
                 </div>
                 <p class="text-xs text-gray-400 mt-1">Predikat D: di bawah nilai minimal C</p>
 
@@ -244,6 +268,89 @@ $s = $sekolah;
                             <polyline points="17 21 17 13 7 13 7 21" />
                         </svg>
                         Simpan Pengaturan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- â”€â”€ Form Deskripsi Sikap â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ -->
+    <?php $ds_aktif = $sekolah['deskripsi_sikap_aktif'] ?? true; ?>
+    <div class="card mt-4" id="deskripsi-sikap">
+        <div class="card-header" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div>
+                <span class="font-semibold">Deskripsi Sikap Spiritual &amp; Sosial</span>
+                <span style="font-size:.8rem;color:#6b7280;margin-left:6px">â€” teks yang tampil di rapor semester halaman Afektif</span>
+            </div>
+            <!-- Toggle aktif/nonaktif (submit via hidden form) -->
+            <form method="POST" action="/sekolah" style="display:inline-flex;align-items:center;gap:8px">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="simpan_deskripsi_sikap">
+                <?php
+                $ds_arr    = $sekolah['deskripsi_sikap_arr'] ?? [];
+                $preds     = ['SANGAT BAIK','BAIK','CUKUP','KURANG'];
+                $pred_keys = ['SANGAT BAIK'=>'sangat_baik','BAIK'=>'baik','CUKUP'=>'cukup','KURANG'=>'kurang'];
+                // Pass existing deskripsi values as hidden so toggle doesn't wipe them
+                foreach ($preds as $prd):
+                    $pk = $pred_keys[$prd];
+                ?>
+                <input type="hidden" name="sp_<?= $pk ?>" value="<?= htmlspecialchars($ds_arr['spiritual'][$prd] ?? '') ?>">
+                <input type="hidden" name="so_<?= $pk ?>" value="<?= htmlspecialchars($ds_arr['sosial'][$prd] ?? '') ?>">
+                <?php endforeach; ?>
+                <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:.82rem;color:#374151;margin:0">
+                    <input type="checkbox" name="deskripsi_sikap_aktif" value="1"
+                        <?= $ds_aktif ? 'checked' : '' ?>
+                        onchange="this.form.submit()"
+                        style="accent-color:#3b82f6;width:16px;height:16px">
+                    <span><?= $ds_aktif ? '<span style="color:#16a34a;font-weight:600">Aktif</span>' : '<span style="color:#dc2626;font-weight:600">Nonaktif</span>' ?></span>
+                </label>
+            </form>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="/sekolah">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="simpan_deskripsi_sikap">
+                <input type="hidden" name="deskripsi_sikap_aktif" value="<?= $ds_aktif ? '1' : '0' ?>">
+                <?php
+                $ds = $sekolah['deskripsi_sikap_arr'] ?? [];
+                $preds = ['SANGAT BAIK','BAIK','CUKUP','KURANG'];
+                $pred_keys = ['SANGAT BAIK'=>'sangat_baik','BAIK'=>'baik','CUKUP'=>'cukup','KURANG'=>'kurang'];
+                ?>
+                <div class="table-container" style="margin-bottom:16px">
+                    <table class="data-table" style="font-size:.85rem">
+                        <thead>
+                            <tr>
+                                <th style="width:90px">Predikat</th>
+                                <th>Deskripsi Spiritual</th>
+                                <th>Deskripsi Sosial</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($preds as $pred): $k = $pred_keys[$pred]; ?>
+                            <tr>
+                                <td style="font-weight:700;vertical-align:top;padding-top:10px"><?= $pred ?></td>
+                                <td style="padding:4px 6px">
+                                    <textarea name="sp_<?= $k ?>" rows="3"
+                                        class="form-control text-sm"
+                                        style="font-size:.8rem;line-height:1.5"><?= htmlspecialchars($ds['spiritual'][$pred] ?? '') ?></textarea>
+                                </td>
+                                <td style="padding:4px 6px">
+                                    <textarea name="so_<?= $k ?>" rows="3"
+                                        class="form-control text-sm"
+                                        style="font-size:.8rem;line-height:1.5"><?= htmlspecialchars($ds['sosial'][$pred] ?? '') ?></textarea>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div style="display:flex;justify-content:flex-end">
+                    <button type="submit" class="btn btn-primary" style="border-radius:30px">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+                            <polyline points="17 21 17 13 7 13 7 21"/>
+                        </svg>
+                        Simpan Deskripsi Sikap
                     </button>
                 </div>
             </form>

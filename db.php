@@ -383,6 +383,35 @@ function run_auto_migrations(): void {
         }
     } catch (\Throwable $e) { error_log('Migration v17 halaman_sem: '.$e->getMessage()); }
 
+    // v18: tambah kolom catatan_kokurikuler ke kokurikuler
+    // Dipakai untuk narasi C. Kokurikuler di halaman 3 rapor semester
+    try {
+        $cols_kok = $pdo->query("SHOW COLUMNS FROM kokurikuler")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('catatan_kokurikuler', $cols_kok)) {
+            $pdo->exec("ALTER TABLE kokurikuler ADD COLUMN catatan_kokurikuler TEXT DEFAULT NULL
+                COMMENT 'Narasi C. Kokurikuler di halaman 3 rapor semester'
+                AFTER catatan_wali");
+        }
+    } catch (\Throwable $e) { error_log('Migration v18 catatan_kokurikuler: '.$e->getMessage()); }
+
+    // v19: tambah kolom deskripsi_sikap ke sekolah_info (JSON)
+    try {
+        $cols_si2 = $pdo->query("SHOW COLUMNS FROM sekolah_info")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('deskripsi_sikap', $cols_si2)) {
+            $pdo->exec("ALTER TABLE sekolah_info ADD COLUMN deskripsi_sikap JSON DEFAULT NULL
+                COMMENT 'Deskripsi predikat sikap spiritual & sosial, format JSON'");
+        }
+    } catch (\Throwable $e) { error_log('Migration v19 deskripsi_sikap: '.$e->getMessage()); }
+
+    // v20: tambah kolom deskripsi_sikap_aktif ke sekolah_info
+    try {
+        $cols_si3 = $pdo->query("SHOW COLUMNS FROM sekolah_info")->fetchAll(PDO::FETCH_COLUMN);
+        if (!in_array('deskripsi_sikap_aktif', $cols_si3)) {
+            $pdo->exec("ALTER TABLE sekolah_info ADD COLUMN deskripsi_sikap_aktif TINYINT(1) NOT NULL DEFAULT 1
+                COMMENT '1=aktif tampil di rapor & form input, 0=nonaktif' AFTER deskripsi_sikap");
+        }
+    } catch (\Throwable $e) { error_log('Migration v20 deskripsi_sikap_aktif: '.$e->getMessage()); }
+
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();
     if ($cnt === 0) {
@@ -461,7 +490,9 @@ function get_user_unit_filter(array $user, string $alias = 'k'): array {
 function sekolah_info(): array {
     static $info = null;
     if ($info === null) {
-        $info = db_row('SELECT * FROM sekolah_info ORDER BY id LIMIT 1') ?? [
+        $info = db_row('SELECT * FROM sekolah_info ORDER BY id LIMIT 1') ?? [];
+        // Defaults
+        $info += [
             'nama_yayasan'   => '',
             'nama_sekolah'   => 'NAMA SEKOLAH',
             'alamat'         => '',
@@ -475,6 +506,24 @@ function sekolah_info(): array {
             'kriteria_b_min' => 83,
             'kriteria_c_min' => 76,
         ];
+        // Decode deskripsi_sikap JSON, fallback ke default hardcoded
+        $default_desk = [
+            'spiritual' => [
+                'SANGAT BAIK' => 'Selalu melaksanakan ibadah dengan tertib, disiplin, dan penuh kekhusyu\'an. Sangat aktif dalam kegiatan keagamaan, mampu menjadi teladan bagi teman-temannya dalam kehidupan beragama.',
+                'BAIK'        => 'Sudah konsisten melaksanakan ibadah dengan tertib dan disiplin. Aktif dalam kegiatan keagamaan dan menunjukkan sikap yang baik dalam kehidupan beragama sehari-hari.',
+                'CUKUP'       => 'Cukup konsisten dalam melaksanakan ibadah. Ikut serta dalam kegiatan keagamaan, meskipun kadang perlu dorongan dari guru atau pembimbing.',
+                'KURANG'      => 'Belum konsisten dalam melaksanakan ibadah. Perlu bimbingan dan motivasi lebih lanjut untuk meningkatkan kesadaran beribadah dan partisipasi dalam kegiatan keagamaan.',
+            ],
+            'sosial' => [
+                'SANGAT BAIK' => 'Sangat disiplin, jujur, dan bertanggung jawab dalam setiap situasi. Memiliki kepedulian sosial yang tinggi, aktif berkontribusi untuk lingkungan sekitar, dan menjadi contoh yang baik bagi teman-temannya.',
+                'BAIK'        => 'Sudah menunjukkan sikap disiplin, jujur, dan tanggung jawab dengan baik. Peduli terhadap sesama dan aktif berkontribusi dalam kegiatan sosial di lingkungan sekolah.',
+                'CUKUP'       => 'Sudah mulai menunjukkan sikap disiplin dan tanggung jawab, meskipun masih perlu ditingkatkan. Cukup peduli terhadap sesama dan terkadang ikut serta dalam kegiatan sosial.',
+                'KURANG'      => 'Perlu peningkatan dalam hal disiplin, kejujuran, dan tanggung jawab. Kurang menunjukkan kepedulian terhadap sesama dan perlu lebih aktif dalam kegiatan sosial di lingkungan sekolah.',
+            ],
+        ];
+        $decoded = !empty($info['deskripsi_sikap']) ? json_decode($info['deskripsi_sikap'], true) : null;
+        $info['deskripsi_sikap_arr']   = is_array($decoded) ? array_replace_recursive($default_desk, $decoded) : $default_desk;
+        $info['deskripsi_sikap_aktif'] = isset($info['deskripsi_sikap_aktif']) ? (bool)(int)$info['deskripsi_sikap_aktif'] : true;
     }
     return $info;
 }
