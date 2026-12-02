@@ -75,7 +75,7 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
           $status_label = $guru_det
               ? match($guru_det['status']) {
                     'wali_kelas'   => 'Wali Kelas',
-                    'koordinator'  => 'Koordinator Eskul',
+                    'koordinator'  => 'Koordinator Ekstrakurikuler',
                     default        => 'Guru',
                 }
               : ($_role_labels[$role] ?? str_replace('_',' ', ucfirst($role)));
@@ -164,33 +164,47 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
       </svg>
-      <span class="sidebar-nav-label">Lihat Nilai Eskul</span>
-      <span class="sidebar-tooltip">Lihat Nilai Eskul</span>
+      <span class="sidebar-nav-label">Lihat Nilai Ekstrakurikuler</span>
+      <span class="sidebar-tooltip">Lihat Nilai Ekstrakurikuler</span>
     </a>
     <?php endif; ?>
 
-    <!-- ── MENU KOORDINATOR ESKUL ───────────────────────────────────
-         Koordinator: input nilai mapel ✓ | input eskul ✓ | kokurikuler ✗
+    <!-- ── MENU KOORDINATOR EKSTRAKURIKULER ─────────────────────────
+         Koordinator: input nilai mapel ✓ | master ekstra ✓ | input ekstra ✓ | kokurikuler ✗
     ────────────────────────────────────────────────────────────── -->
     <?php if ($role === 'guru' && $sb_guru_status === 'koordinator'): ?>
     <div class="sidebar-section-title" style="font-size:.68rem;color:#0891b2;margin-top:6px;padding-left:14px;letter-spacing:.05em">
-      KOORDINATOR ESKUL
+      KOORDINATOR EKSTRA
     </div>
+    <a href="/eskul" data-page="eskul">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+      <span class="sidebar-nav-label">Master Ekstrakurikuler</span>
+      <span class="sidebar-tooltip">Master Ekstrakurikuler</span>
+    </a>
     <a href="/ekstrakurikuler.bulk" data-page="ekstrakurikuler.bulk">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <circle cx="12" cy="8" r="6"/>
         <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
       </svg>
-      <span class="sidebar-nav-label">Input Nilai Eskul</span>
-      <span class="sidebar-tooltip">Input Nilai Eskul</span>
+      <span class="sidebar-nav-label">Input Nilai Ekstrakurikuler</span>
+      <span class="sidebar-tooltip">Input Nilai Ekstrakurikuler</span>
     </a>
     <?php endif; ?>
-    <!-- Guru biasa (non-koordinator, bukan wali_kelas): tidak tampil menu eskul/kokurikuler -->
+    <!-- Guru biasa (non-koordinator, bukan wali_kelas): tidak tampil menu ekstrakurikuler/kokurikuler -->
 
     <!-- ── ADMIN/SUPER_ADMIN: Fungsi penuh ──────────────────────────
-         Admin: input kokurikuler ✓ | input eskul ✓
+         Admin: master ekstra ✓ | input kokurikuler ✓ | input ekstra ✓
     ────────────────────────────────────────────────────────────── -->
     <?php if (in_array($role, ['super_admin','admin'])): ?>
+    <a href="/eskul" data-page="eskul">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+      <span class="sidebar-nav-label">Master Ekstrakurikuler</span>
+      <span class="sidebar-tooltip">Master Ekstrakurikuler</span>
+    </a>
     <a href="/kokurikuler.bulk" data-page="kokurikuler.bulk">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <rect x="3" y="3" width="18" height="18" rx="2"/>
@@ -204,8 +218,8 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
         <circle cx="12" cy="8" r="6"/>
         <path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
       </svg>
-      <span class="sidebar-nav-label">Input Eskul</span>
-      <span class="sidebar-tooltip">Input Eskul</span>
+      <span class="sidebar-nav-label">Input Nilai Ekstrakurikuler</span>
+      <span class="sidebar-tooltip">Input Nilai Ekstrakurikuler</span>
     </a>
     <?php endif; ?>
 

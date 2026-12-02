@@ -66,32 +66,56 @@ if ($role === 'siswa') {
 // -- Include raport variables needed by raport_template ------
 // raport_data.php already included above and sets: $siswa, $ta, $nilai_rows, etc.
 // We also need sekolah info (same as print.php uses)
-$sekolah_v   = sekolah_info();
+$sekolah_v    = sekolah_info();
 $tgl_override = date('Y-m-d');
-$ukuran      = 'a4';
-$embed       = false;
+$ukuran       = 'a4';
+$embed        = false;
 $paper = ['w'=>'210mm','h'=>'297mm','pad_v'=>'10mm','pad_h'=>'15mm','size_css'=>'A4'];
 $mm2px = 3.7795;
 $pw_px = round(210 * $mm2px);
+
+// Sub-halaman semester yang dipilih (default: semua)
+$sub_page_view = $_GET['sub_page'] ?? 'all';
+$is_semester_view = ($jenis === 'semester');
 ?>
 
 <div class="page-content">
     <!-- Header preview -->
     <div class="preview-raport-header">
         <div class="preview-title">
-            <h1>Preview Rapor</h1>
+            <h1>Preview Rapor<?= $is_semester_view ? ' Semester' : '' ?></h1>
             <p><?= e($siswa['nama_lengkap']) ?> &mdash; <?= e($ta['nama'] ?? '') ?></p>
         </div>
         <div class="preview-actions">
+            <?php if ($is_semester_view): ?>
+            <!-- Sub-halaman selector -->
+            <div style="display:flex;align-items:center;gap:3px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:30px;padding:3px">
+                <?php
+                $is_diniyah_kelas = stripos($siswa['nama_kelas'] ?? '', 'diniyah') !== false;
+                $sp_tabs = ['all'=>'Semua','1'=>'Afektif','2a'=>'Akademik'];
+                if ($is_diniyah_kelas) $sp_tabs['2b'] = 'Diniyah';
+                $sp_tabs['3'] = 'Kegiatan';
+                foreach ($sp_tabs as $spk => $spv):
+                    $active = ($sub_page_view === $spk);
+                ?>
+                <a href="/raport.view?siswa=<?= $siswa_uid ?>&ta=<?= $ta_id ?>&jenis=semester&bulan=<?= $bulan ?>&sub_page=<?= $spk ?>"
+                   style="border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:600;text-decoration:none;
+                          background:<?= $active ? '#f97316' : 'transparent' ?>;
+                          color:<?= $active ? '#fff' : '#475569' ?>;white-space:nowrap">
+                   <?= $spv ?>
+                </a>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
             <a href="javascript:history.back()" class="btn btn-secondary" style="border-radius:30px">&larr; Kembali</a>
-            <a href="/raport.print?siswa=<?= $siswa_uid ?>&ta=<?= $ta_id ?>&jenis=<?= urlencode($jenis) ?>&bulan=<?= $bulan ?>"
+            <a href="/raport.print?siswa=<?= $siswa_uid ?>&ta=<?= $ta_id ?>&jenis=<?= urlencode($jenis) ?>&bulan=<?= $bulan ?><?= $is_semester_view && $sub_page_view !== 'all' ? '&sub_page='.urlencode($sub_page_view) : '' ?>"
                target="_blank" class="btn btn-primary" style="border-radius:30px">
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <polyline points="6 9 6 2 18 2 18 9"/>
                     <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
                     <rect x="6" y="14" width="12" height="8"/>
                 </svg>
-                Cetak / PDF
+                <?= $is_semester_view ? 'Cetak' . ($sub_page_view !== 'all' ? ' Halaman Ini' : ' Semua') : 'Cetak / PDF' ?>
             </a>
         </div>
     </div>
@@ -104,7 +128,7 @@ $pw_px = round(210 * $mm2px);
             width: 210mm;
             padding: 10mm 15mm;
             background: #fff;
-            margin: 0 auto;
+            margin: 0 auto 20px;
             box-shadow: 0 4px 24px rgba(0,0,0,.10);
             box-sizing: border-box;
             border-radius: 4px;
@@ -143,15 +167,19 @@ $pw_px = round(210 * $mm2px);
             font-size: .8rem; color: #6b7280; margin: 2px 0 0;
           }
           .preview-raport-header .preview-actions {
-            display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+            display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0; align-items: center;
           }
-          @media (max-width: 480px) {
+          @media (max-width: 600px) {
             .preview-raport-header { flex-direction: column; align-items: flex-start; }
             .preview-raport-header .preview-actions { width: 100%; }
-            .preview-raport-header .preview-actions a { flex: 1; justify-content: center; }
+            .preview-raport-header .preview-actions > a:not(:first-child) { flex: 1; justify-content: center; }
           }
         </style>
+        <?php if ($is_semester_view): ?>
+        <?php include __DIR__ . '/raport_template_semester.php'; ?>
+        <?php else: ?>
         <?php include __DIR__ . '/raport_template.php'; ?>
+        <?php endif; ?>
       </div>
     </div>
 </div>

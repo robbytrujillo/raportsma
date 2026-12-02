@@ -210,17 +210,31 @@ $_admin_unit_belum_diset = ($user['role'] === 'admin')
 $_guru_where = "u.role IN ('guru','wali_kelas')";
 if ($_gunit_f['sql'] !== '') { $_guru_where .= ' ' . $_gunit_f['sql']; }
 $guru_list  = db_query("SELECT u.id, u.nama_lengkap FROM users u LEFT JOIN guru g ON g.user_id = u.id WHERE {$_guru_where} ORDER BY u.nama_lengkap");
-$mapel_list = db_query('SELECT id, nama_mapel, kode_mapel FROM mapel ORDER BY nama_mapel');
+// Pisah mapel reguler vs khusus semester untuk optgroup di modal
+$mapel_list_reguler  = db_query("SELECT id, nama_mapel, kode_mapel, is_semester FROM mapel WHERE is_semester=0 ORDER BY kelompok, urutan, nama_mapel");
+$mapel_list_semester = db_query("SELECT id, nama_mapel, kode_mapel, is_semester FROM mapel WHERE is_semester=1 ORDER BY kelompok, urutan, nama_mapel");
+$mapel_list = array_merge($mapel_list_reguler, $mapel_list_semester);
 $kelas_list = db_query("SELECT * FROM kelas k WHERE k.tahun_ajaran_id = :ta {$_unit_sql} ORDER BY k.nama_kelas", [':ta'=>$ta_id]);
 $ta_list    = db_query('SELECT * FROM tahun_ajaran ORDER BY id DESC');
 
 // �"��"� Build where untuk filter �"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"��"�
+// Tab filter: ?ism=all|reguler|semester (default: all)
+$ism_tab = in_array($_GET['ism'] ?? '', ['reguler','semester']) ? $_GET['ism'] : 'all';
+
+
 $where_p  = 'gmk.tahun_ajaran_id = :ta';
 $params_p = [':ta' => $ta_id];
 
 // Filter unit: daftar penugasan difilter berdasarkan unit kelas
 if ($_unit_sql !== '') {
     $where_p .= ' ' . $_unit_sql;
+}
+
+// Filter tab is_semester
+if ($ism_tab === 'reguler') {
+    $where_p .= ' AND m.is_semester = 0';
+} elseif ($ism_tab === 'semester') {
+    $where_p .= ' AND m.is_semester = 1';
 }
 
 if ($search_p) {
@@ -250,17 +264,17 @@ if ($page_n > $pages_p) $page_n = $pages_p;
 $offset  = ($page_n - 1) * $per;
 
 $penugasan = db_query(
-    "SELECT gmk.*, u.nama_lengkap as nama_guru, m.nama_mapel, m.kode_mapel, k.nama_kelas
+    "SELECT gmk.*, u.nama_lengkap as nama_guru, m.nama_mapel, m.kode_mapel, m.is_semester, k.nama_kelas
      FROM guru_mapel_kelas gmk
      LEFT JOIN users u ON u.id = gmk.guru_user_id
      LEFT JOIN mapel m ON m.id = gmk.mapel_id
      INNER JOIN kelas k ON k.id = gmk.kelas_id
      WHERE $where_p
-     ORDER BY u.nama_lengkap, m.nama_mapel
+     ORDER BY m.is_semester, u.nama_lengkap, m.nama_mapel
      LIMIT $per OFFSET $offset",
     $params_p
 );
-$qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'q'=>$search_p,'per'=>$per]);
+$qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'ism'=>$ism_tab,'q'=>$search_p,'per'=>$per]);
 ?>
 <div class="page-content">
     <div class="page-header">
@@ -319,11 +333,11 @@ $qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'q'=>$search_p,'per
     </div>
     <?php endif; ?>
 
-    <!-- Filter TA + Search + Per-page -->
+    <!-- Filter TA + Tab Reguler/Semester -->
     <div class="flex items-start justify-between flex-wrap gap-3 mb-4">
         <div class="flex gap-2 flex-wrap">
             <?php foreach ($ta_list as $ta): ?>
-            <a href="/penugasan?ta=<?= $ta['id'] ?>&per=<?= $per ?>"
+            <a href="/penugasan?ta=<?= $ta['id'] ?>&ism=<?= $ism_tab ?>&per=<?= $per ?>"
                 class="badge text-sm py-1 px-3 <?= $ta['id']==$ta_id ? 'badge-orange' : 'badge-gray' ?>"
                 style="text-decoration:none;cursor:pointer">
                 <?= e($ta['nama']) ?> Sem.<?= $ta['semester'] ?>
@@ -332,11 +346,57 @@ $qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'q'=>$search_p,'per
         </div>
     </div>
 
+    <!-- Tab Mapel Reguler / Semester -->
+    <div style="display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid #e5e7eb">
+        <a href="/penugasan?ta=<?= $ta_id ?>&ism=all&per=<?= $per ?>"
+           style="padding:9px 20px;font-size:.88rem;font-weight:600;text-decoration:none;
+                  border-bottom:3px solid <?= $ism_tab==='all' ? '#f97316' : 'transparent' ?>;margin-bottom:-2px;
+                  color:<?= $ism_tab==='all' ? '#f97316' : '#6b7280' ?>">
+            Semua Penugasan
+        </a>
+        <a href="/penugasan?ta=<?= $ta_id ?>&ism=reguler&per=<?= $per ?>"
+           style="padding:9px 20px;font-size:.88rem;font-weight:600;text-decoration:none;
+                  border-bottom:3px solid <?= $ism_tab==='reguler' ? '#2563eb' : 'transparent' ?>;margin-bottom:-2px;
+                  color:<?= $ism_tab==='reguler' ? '#2563eb' : '#6b7280' ?>">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                 style="vertical-align:-2px;margin-right:4px">
+                <path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/>
+                <path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/>
+            </svg>
+            Mapel Reguler
+        </a>
+        <a href="/penugasan?ta=<?= $ta_id ?>&ism=semester&per=<?= $per ?>"
+           style="padding:9px 20px;font-size:.88rem;font-weight:600;text-decoration:none;
+                  border-bottom:3px solid <?= $ism_tab==='semester' ? '#7c3aed' : 'transparent' ?>;margin-bottom:-2px;
+                  color:<?= $ism_tab==='semester' ? '#7c3aed' : '#6b7280' ?>">
+            <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"
+                 style="vertical-align:-2px;margin-right:4px">
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+            </svg>
+            Mapel Khusus Semester
+            <?php
+            $cnt_sem = (int)(db_row(
+                "SELECT COUNT(*) as n FROM guru_mapel_kelas gmk
+                 INNER JOIN mapel m ON m.id=gmk.mapel_id
+                 INNER JOIN kelas k ON k.id=gmk.kelas_id
+                 WHERE gmk.tahun_ajaran_id=:ta AND m.is_semester=1" . ($_unit_sql ? ' '.$_unit_sql : ''),
+                [':ta'=>$ta_id]
+            )['n'] ?? 0);
+            ?>
+            <span style="background:<?= $ism_tab==='semester' ? '#7c3aed' : '#e5e7eb' ?>;
+                   color:<?= $ism_tab==='semester' ? '#fff' : '#6b7280' ?>;
+                   border-radius:30px;padding:1px 8px;font-size:.75rem;margin-left:4px">
+                <?= $cnt_sem ?>
+            </span>
+        </a>
+    </div>
+
     <div class="card mb-4">
         <div class="card-body">
             <form method="GET" action="index.php" class="flex gap-2 flex-wrap items-end">
                 <input type="hidden" name="page" value="penugasan">
-                <input type="hidden" name="ta" value="<?= $ta_id ?>">
+                <input type="hidden" name="ta"   value="<?= $ta_id ?>">
+                <input type="hidden" name="ism"  value="<?= $ism_tab ?>">
                 <div>
                     <label class="form-label">Cari</label>
                     <input type="text" name="q" placeholder="Guru / mapel / kelas..." value="<?= e($search_p) ?>"
@@ -393,6 +453,9 @@ $qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'q'=>$search_p,'per
                                 style="font-family:monospace;margin-right:4px"><?= e($p['kode_mapel']) ?></span>
                             <?php endif; ?>
                             <?= e($p['nama_mapel']) ?>
+                            <?php if (!empty($p['is_semester'])): ?>
+                            <span class="badge" style="background:#ede9fe;color:#7c3aed;font-size:.7rem;margin-left:4px;border-radius:30px;padding:1px 7px">SAS</span>
+                            <?php endif; ?>
                         </td>
                         <td><span class="badge badge-blue"><?= e($p['nama_kelas']) ?></span></td>
                         <td>
@@ -486,12 +549,26 @@ $qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'q'=>$search_p,'per
                     <label class="form-label">Mata Pelajaran <span class="text-red-500">*</span></label>
                     <select name="mapel_id" id="penugasanMapel" class="form-control" required>
                         <option value="">-- Pilih Mata Pelajaran --</option>
-                        <?php foreach ($mapel_list as $m): ?>
-                        <option value="<?= $m['id'] ?>">
-                            <?= $m['kode_mapel'] ? '['.e($m['kode_mapel']).'] ' : '' ?><?= e($m['nama_mapel']) ?>
-                        </option>
-                        <?php endforeach; ?>
+                        <?php if (!empty($mapel_list_reguler)): ?>
+                        <optgroup id="optgroupReguler" label="📚 Mapel Reguler (Bulanan / ASTS)">
+                            <?php foreach ($mapel_list_reguler as $m): ?>
+                            <option value="<?= $m['id'] ?>" data-ism="0">
+                                <?= $m['kode_mapel'] ? '['.e($m['kode_mapel']).'] ' : '' ?><?= e($m['nama_mapel']) ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                        <?php endif; ?>
+                        <?php if (!empty($mapel_list_semester)): ?>
+                        <optgroup id="optgroupSemester" label="⭐ Mapel Khusus Semester (SAS)">
+                            <?php foreach ($mapel_list_semester as $m): ?>
+                            <option value="<?= $m['id'] ?>" data-ism="1">
+                                <?= $m['kode_mapel'] ? '['.e($m['kode_mapel']).'] ' : '' ?><?= e($m['nama_mapel']) ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </optgroup>
+                        <?php endif; ?>
                     </select>
+                    <div id="hintMapelGroup" style="font-size:.75rem;margin-top:4px"></div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Kelas <span class="text-red-500">*</span></label>
@@ -523,6 +600,41 @@ $qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'q'=>$search_p,'per
 </div>
 
 <script>
+
+// Tab aktif dari PHP
+var ismTab = '<?= $ism_tab ?>';
+
+/**
+ * Filter optgroup di dropdown mapel sesuai konteks:
+ * - mode 'tambah': ikuti tab aktif (ism=reguler → sembunyikan SAS, ism=semester → sembunyikan Reguler)
+ * - mode 'edit'  : tampilkan semua (mapel yang diedit bisa dari kelompok manapun)
+ */
+function filterMapelGroup(mode) {
+    var selReg = document.getElementById('optgroupReguler');
+    var selSem = document.getElementById('optgroupSemester');
+    var hint   = document.getElementById('hintMapelGroup');
+
+    if (mode === 'edit' || ismTab === 'all') {
+        // Tampilkan semua optgroup
+        if (selReg) selReg.style.display = '';
+        if (selSem) selSem.style.display = '';
+        hint.innerHTML = '';
+        return;
+    }
+
+    if (ismTab === 'semester') {
+        // Tab Mapel Khusus Semester — sembunyikan reguler
+        if (selReg) selReg.style.display = 'none';
+        if (selSem) selSem.style.display = '';
+        hint.innerHTML = '<span style="color:#7c3aed">⭐ Menampilkan mapel <strong>Khusus Semester (SAS)</strong> saja</span>';
+    } else if (ismTab === 'reguler') {
+        // Tab Mapel Reguler — sembunyikan semester
+        if (selReg) selReg.style.display = '';
+        if (selSem) selSem.style.display = 'none';
+        hint.innerHTML = '<span style="color:#2563eb">📚 Menampilkan mapel <strong>Reguler (Bulanan/ASTS)</strong> saja</span>';
+    }
+}
+
 function editPenugasan(data) {
     document.getElementById('modalPenugasanTitle').textContent = 'Edit Penugasan Guru';
     document.getElementById('penugasanAction').value = 'update';
@@ -531,6 +643,7 @@ function editPenugasan(data) {
     document.getElementById('penugasanMapel').value = data.mapel_id;
     document.getElementById('penugasanKelas').value = data.kelas_id;
     document.getElementById('penugasanTA').value = data.tahun_ajaran_id;
+    filterMapelGroup('edit'); // edit: tampilkan semua
     Modal.open('modalPenugasan');
 }
 
@@ -548,7 +661,14 @@ function resetPenugasanModal() {
     document.getElementById('penugasanMapel').value = '';
     document.getElementById('penugasanKelas').value = '';
     document.getElementById('penugasanTA').value = '<?= $ta_id ?>';
+    filterMapelGroup('tambah'); // tambah: ikuti tab aktif
 }
+
+// Tombol "+ Tambah Penugasan" langsung filter sesuai tab
+document.querySelector('[onclick="Modal.open(\'modalPenugasan\')"]')
+    .addEventListener('click', function() {
+        setTimeout(function(){ filterMapelGroup('tambah'); }, 50);
+    });
 </script>
 
 <!-- Modal Duplikasi Penugasan -->

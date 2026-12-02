@@ -135,7 +135,7 @@ $guru_list = db_query(
     $params
 );
 
-$status_map = ['guru'=>['Guru Mapel','badge-blue'], 'wali_kelas'=>['Wali Kelas','badge-orange'], 'koordinator'=>['Koordinator Eskul','badge-teal']];
+$status_map = ['guru'=>['Guru Mapel','badge-blue'], 'wali_kelas'=>['Wali Kelas','badge-orange'], 'koordinator'=>['Koordinator Ekstrakurikuler','badge-teal']];
 $qstr = http_build_query(['page'=>'guru','q'=>$search,'per'=>$per]);
 ?>
 <div class="page-content">

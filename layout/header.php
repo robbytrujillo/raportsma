@@ -29,6 +29,7 @@ $page_titles = [
     'nilai.bulk'   => 'Input Nilai Kelas',
     'kokurikuler.bulk'    => 'Input Nilai Kokurikuler',
     'ekstrakurikuler.bulk'=> 'Input Nilai Ekstrakurikuler',
+    'eskul'               => 'Master Ekstrakurikuler',
     'raport'              => 'Rapor Murid',
     'raport.view'         => 'Detail Rapor',
     'raport.manage'       => 'Manajemen Rapor',

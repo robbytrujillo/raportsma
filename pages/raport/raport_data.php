@@ -222,3 +222,112 @@ if ($jenis === 'sts') {
         ? round(array_sum(array_column($nilai_terisi, 'nilai_akhir')) / count($nilai_terisi), 2)
         : 0;
 }
+
+// ── Data tambahan untuk jenis semester ─────────────────────────────────────
+$data_kokurikuler_mapel = null;
+$data_kokurikuler       = null;
+$data_eskul             = null;
+// Pisahkan nilai_list ke kelompok global (non-diniyah) dan diniyah (is_semester=1)
+$nilai_list_global  = [];
+$nilai_list_diniyah = [];
+
+if ($jenis === 'semester') {
+    // Kokurikuler komponen nilai (kewargaan, argumentasi, tanggung_jawab, menulis)
+    $data_kokurikuler_mapel = db_row(
+        'SELECT * FROM kokurikuler_mapel
+         WHERE siswa_user_id = :uid AND kelas_id = :kid AND tahun_ajaran_id = :ta',
+        [':uid' => $siswa_uid, ':kid' => $siswa['kelas_id'], ':ta' => $ta_id]
+    );
+
+    // Kokurikuler tab2 (prestasi, catatan_wali, sikap_spiritual, sikap_sosial)
+    $data_kokurikuler = db_row(
+        'SELECT * FROM kokurikuler
+         WHERE siswa_user_id = :uid AND kelas_id = :kid AND tahun_ajaran_id = :ta',
+        [':uid' => $siswa_uid, ':kid' => $siswa['kelas_id'], ':ta' => $ta_id]
+    );
+
+    // Ekstrakurikuler
+    $data_eskul = db_row(
+        'SELECT * FROM ekstrakurikuler
+         WHERE siswa_user_id = :uid AND kelas_id = :kid AND tahun_ajaran_id = :ta',
+        [':uid' => $siswa_uid, ':kid' => $siswa['kelas_id'], ':ta' => $ta_id]
+    );
+
+    // ── Split nilai_list ke halaman 2a dan 2b ──
+    //
+    // Halaman 2a dan 2b keduanya hanya menampilkan mapel is_semester=1 (khusus semester).
+    // Mapel is_semester=0 (reguler) TIDAK muncul di halaman nilai semester.
+    //
+    // Pembagian ke 2a / 2b / keduanya dikontrol kolom halaman_sem:
+    //   '2b'   = default — hanya halaman Diniyah (2b)
+    //   '2a'   = hanya halaman Akademik (2a)
+    //   'both' = tampil di kedua halaman
+    //
+    // Mapel is_semester=1 dibangun ulang dari penugasan agar selalu tampil
+    // meski belum ada nilai yang diinput.
+
+    // Bangun ulang mapel is_semester=1 dari penugasan, respek halaman_sem
+    $penugasan_diniyah = db_query(
+        "SELECT DISTINCT m.id as mapel_id, m.nama_mapel, m.nama_arab, m.kelompok,
+                         m.kode_mapel, m.parent_id, m.sub_label, m.urutan, m.merged_from,
+                         m.halaman_sem
+         FROM guru_mapel_kelas gmk
+         INNER JOIN mapel m ON m.id = gmk.mapel_id
+         WHERE gmk.kelas_id = :kid AND gmk.tahun_ajaran_id = :ta AND m.is_semester = 1
+         ORDER BY m.kelompok, m.urutan, m.nama_mapel",
+        [':kid' => $siswa['kelas_id'], ':ta' => $ta_id]
+    );
+
+    // Index semua nilai yang sudah diinput (mapel_id => baris nilai)
+    // Digunakan untuk menemukan nilai yang ada saat membangun entri is_semester=1
+    $nilai_by_mid_sem = [];
+    foreach ($nilai_list as $nv) {
+        $mid = (int)($nv['mapel_id'] ?? 0);
+        if ($mid) $nilai_by_mid_sem[$mid] = $nv;
+    }
+
+    foreach ($penugasan_diniyah as $pd) {
+        $mid         = (int)$pd['mapel_id'];
+        $halaman_sem = $pd['halaman_sem'] ?? 'both';
+
+        // Ambil atau buat placeholder nilai
+        if (isset($nilai_by_mid_sem[$mid])) {
+            $entry = $nilai_by_mid_sem[$mid];
+        } else {
+            $entry = [
+                'id'              => null,
+                'siswa_user_id'   => $siswa_uid,
+                'mapel_id'        => $mid,
+                'kelas_id'        => $siswa['kelas_id'],
+                'tahun_ajaran_id' => $ta_id,
+                'guru_user_id'    => null,
+                'jenis_raport'    => $jenis,
+                'bulan'           => null,
+                'nilai_akhir'     => 0,
+                'nilai_sas'       => 0,
+                'predikat'        => null,
+                'catatan'         => '',
+                'deskripsi'       => '',
+                'nama_mapel'      => $pd['nama_mapel'],
+                'nama_arab'       => $pd['nama_arab'],
+                'kelompok'        => $pd['kelompok'],
+                'kode_mapel'      => $pd['kode_mapel'],
+                'parent_id'       => $pd['parent_id'],
+                'sub_label'       => $pd['sub_label'],
+                'urutan'          => $pd['urutan'],
+                'merged_from'     => $pd['merged_from'],
+            ];
+        }
+
+        // Distribusi ke halaman berdasarkan halaman_sem
+        if ($halaman_sem === '2a') {
+            $nilai_list_global[]  = $entry;
+        } elseif ($halaman_sem === 'both') {
+            $nilai_list_global[]  = $entry;
+            $nilai_list_diniyah[] = $entry;
+        } else {
+            // '2b' (default)
+            $nilai_list_diniyah[] = $entry;
+        }
+    }
+}

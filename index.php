@@ -96,6 +96,7 @@ $routes = [
 
     // Ekstrakurikuler
     'ekstrakurikuler.bulk'=> 'pages/ekstrakurikuler/bulk.php',
+    'eskul'               => 'pages/eskul/index.php',
 
     // Raport
     'raport'              => 'pages/raport/index.php',

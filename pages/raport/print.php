@@ -261,8 +261,28 @@ if ($role === 'siswa') {
         transform: scale(var(--print-preview-scale, 1));
     }
 
+    /* ── Semester: tiap sub-halaman cetak baru ── */
+    .raport-page-sem {
+        page-break-after: always;
+        break-after: page;
+        margin-bottom: 20px;
+    }
+    .raport-page-sem:last-child {
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+
     /* ── Print: ukuran halaman fisik ── */
     @media print {
+        .raport-page-sem {
+            page-break-after: always;
+            break-after: page;
+        }
+        .raport-page-sem:last-child {
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+
         @page {
             size: <?=$paper['size_css'] ?>;
             margin: 0;
@@ -280,6 +300,27 @@ if ($role === 'siswa') {
             Rapor &mdash; <?= htmlspecialchars($siswa['nama_lengkap']) ?> | <?= htmlspecialchars($ta['nama']??'') ?>
         </div>
         <div class="print-toolbar-actions">
+
+            <?php if ($jenis === 'semester'):
+                $sub_page_now     = $_GET['sub_page'] ?? 'all';
+                $is_diniyah_print = stripos($siswa['nama_kelas'] ?? '', 'diniyah') !== false;
+            ?>
+            <!-- Sub-halaman semester -->
+            <div style="display:flex;align-items:center;gap:3px;background:rgba(0,0,0,.15);border-radius:20px;padding:3px;flex-shrink:0">
+                <button onclick="setSubPage('all')" class="<?= $sub_page_now==='all' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Cetak semua halaman">Semua</button>
+                <button onclick="setSubPage('1')" class="<?= $sub_page_now==='1' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Halaman 1 — Afektif">Afektif</button>
+                <button onclick="setSubPage('2a')" class="<?= $sub_page_now==='2a' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Halaman 2a — Akademik">Akademik</button>
+                <?php if ($is_diniyah_print): ?>
+                <button onclick="setSubPage('2b')" class="<?= $sub_page_now==='2b' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Halaman 2b — Diniyah">Diniyah</button>
+                <?php endif; ?>
+                <button onclick="setSubPage('3')" class="<?= $sub_page_now==='3' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Halaman 3 — Kegiatan">Kegiatan</button>
+            </div>
+            <?php endif; ?>
 
             <!-- Pilih ukuran kertas -->
             <div style="display:flex;align-items:center;gap:3px;background:rgba(0,0,0,.15);
@@ -336,12 +377,26 @@ if ($role === 'siswa') {
         url.searchParams.set('ukuran', u);
         window.location.href = url.toString();
     }
+
+    function setSubPage(sp) {
+        const url = new URL(window.location.href);
+        if (sp === 'all') {
+            url.searchParams.delete('sub_page');
+        } else {
+            url.searchParams.set('sub_page', sp);
+        }
+        window.location.href = url.toString();
+    }
     </script>
 
     <!-- Konten Rapor — scale-to-fit wrapper for mobile preview -->
     <div class="print-scale-outer" id="printScaleOuter">
         <div class="print-scale-wrap" id="printScaleWrap">
+            <?php if ($jenis === 'semester'): ?>
+            <?php include __DIR__ . '/raport_template_semester.php'; ?>
+            <?php else: ?>
             <?php include __DIR__ . '/raport_template.php'; ?>
+            <?php endif; ?>
         </div>
     </div>
 

@@ -288,12 +288,11 @@ if (in_array($role, ['admin','super_admin','kepala_sekolah'])) {
 
 // Mapel sesuai kelas & hak akses
 // Logika is_semester:
-//   jenis = semester → tampilkan SEMUA mapel (termasuk is_semester=1)
-//   jenis = bulanan/sts → sembunyikan mapel is_semester=1
+//   jenis = semester → tampilkan HANYA mapel is_semester=1 (khusus semester/SAS)
+//   jenis = bulanan/sts → tampilkan HANYA mapel is_semester=0 (reguler)
 $mapel_list = [];
 if ($kelas_id) {
-    // Filter is_semester: jika bukan semester, jangan tampilkan mapel khusus semester
-    $ism_filter = ($jenis !== 'semester') ? ' AND m.is_semester = 0' : '';
+    $ism_filter = ($jenis === 'semester') ? ' AND m.is_semester = 1' : ' AND m.is_semester = 0';
 
     if (in_array($role, ['admin','super_admin'])) {
         $mapel_list = db_query(

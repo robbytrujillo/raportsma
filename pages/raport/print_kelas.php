@@ -303,6 +303,16 @@ $semester_lbl = ($ta['semester'] ?? 1) == 1 ? 'Ganjil' : 'Genap';
         box-sizing: border-box !important;
     }
 
+    /* ── Semester multi-page: each sub-page starts on new page ── */
+    .raport-page-sem {
+        page-break-after: always;
+        break-after: page;
+    }
+    .raport-page-sem:last-child {
+        page-break-after: avoid;
+        break-after: avoid;
+    }
+
     /* ── @media print ── */
     @media print {
         body {
@@ -333,6 +343,15 @@ $semester_lbl = ($ta['semester'] ?? 1) == 1 ? 'Ganjil' : 'Genap';
             box-shadow: none !important;
         }
 
+        .raport-page-sem {
+            page-break-after: always;
+            break-after: page;
+        }
+        .raport-page-sem:last-child {
+            page-break-after: avoid;
+            break-after: avoid;
+        }
+
         @page {
             size: <?=$paper['size_css'] ?>;
             margin: 0;
@@ -358,6 +377,22 @@ $semester_lbl = ($ta['semester'] ?? 1) == 1 ? 'Ganjil' : 'Genap';
             </div>
         </div>
         <div class="tb-btns">
+            <?php if ($jenis === 'semester'):
+                $sub_page_now_pk = $_GET['sub_page'] ?? 'all'; ?>
+            <!-- Sub-halaman semester -->
+            <div style="display:flex;align-items:center;gap:3px;background:rgba(0,0,0,.15);border-radius:30px;padding:3px">
+                <button onclick="setSubPage('all')" class="<?= $sub_page_now_pk==='all' ? 'btn-paper-active' : '' ?>"
+                    style="border:none;border-radius:30px;padding:3px 10px" title="Semua halaman">Semua</button>
+                <button onclick="setSubPage('1')" class="<?= $sub_page_now_pk==='1' ? 'btn-paper-active' : '' ?>"
+                    style="border:none;border-radius:30px;padding:3px 10px" title="Halaman 1 — Afektif">Afektif</button>
+                <button onclick="setSubPage('2a')" class="<?= $sub_page_now_pk==='2a' ? 'btn-paper-active' : '' ?>"
+                    style="border:none;border-radius:30px;padding:3px 10px" title="Halaman 2a — Akademik">Akademik</button>
+                <button onclick="setSubPage('2b')" class="<?= $sub_page_now_pk==='2b' ? 'btn-paper-active' : '' ?>"
+                    style="border:none;border-radius:30px;padding:3px 10px" title="Halaman 2b — Diniyah">Diniyah</button>
+                <button onclick="setSubPage('3')" class="<?= $sub_page_now_pk==='3' ? 'btn-paper-active' : '' ?>"
+                    style="border:none;border-radius:30px;padding:3px 10px" title="Halaman 3 — Kegiatan">Kegiatan</button>
+            </div>
+            <?php endif; ?>
             <!-- Pilih ukuran kertas -->
             <div style="display:flex;align-items:center;gap:3px;background:rgba(0,0,0,.15);
                         border-radius:30px;padding:3px">
@@ -427,6 +462,18 @@ $penugasan_mapel_shared = db_query(
      ORDER BY m.kelompok, m.urutan, m.nama_mapel",
     [':kid' => $kelas_id, ':ta' => $ta_id]
 );
+
+// Cache is_semester flag untuk split halaman semester — query sekali di luar loop
+$is_semester_flags_pk = [];
+if ($jenis === 'semester') {
+    $pm_ids = array_unique(array_filter(array_column($penugasan_mapel_shared, 'mapel_id')));
+    if (!empty($pm_ids)) {
+        $in_pk = implode(',', array_map('intval', $pm_ids));
+        foreach (db_query("SELECT id, is_semester FROM mapel WHERE id IN ($in_pk)") as $rf) {
+            $is_semester_flags_pk[(int)$rf['id']] = (int)$rf['is_semester'];
+        }
+    }
+}
 
 // Peringkat: sudah terurut dari query, index = peringkat-1
 foreach ($siswa_list as $rank_idx => $sw):
@@ -520,9 +567,93 @@ foreach ($siswa_list as $rank_idx => $sw):
     $avg_nilai = count($nilai_terisi) > 0
         ? round(array_sum(array_column($nilai_terisi, 'nilai_akhir')) / count($nilai_terisi), 2)
         : 0;
+
+    // ── Data tambahan untuk jenis semester ──────────────────────────────
+    $data_kokurikuler_mapel = null;
+    $data_kokurikuler       = null;
+    $data_eskul             = null;
+    $nilai_list_global      = [];
+    $nilai_list_diniyah     = [];
+
+    if ($jenis === 'semester') {
+        $data_kokurikuler_mapel = db_row(
+            'SELECT * FROM kokurikuler_mapel WHERE siswa_user_id=:uid AND kelas_id=:kid AND tahun_ajaran_id=:ta',
+            [':uid'=>$siswa_uid,':kid'=>$siswa['kelas_id'],':ta'=>$ta_id]
+        );
+        $data_kokurikuler = db_row(
+            'SELECT * FROM kokurikuler WHERE siswa_user_id=:uid AND kelas_id=:kid AND tahun_ajaran_id=:ta',
+            [':uid'=>$siswa_uid,':kid'=>$siswa['kelas_id'],':ta'=>$ta_id]
+        );
+        $data_eskul = db_row(
+            'SELECT * FROM ekstrakurikuler WHERE siswa_user_id=:uid AND kelas_id=:kid AND tahun_ajaran_id=:ta',
+            [':uid'=>$siswa_uid,':kid'=>$siswa['kelas_id'],':ta'=>$ta_id]
+        );
+        // nilai_list_global = mapel reguler (is_semester=0) dari penugasan guru
+        foreach ($nilai_list as $nv) {
+            $mid = (int)($nv['mapel_id'] ?? 0);
+            if (empty($is_semester_flags_pk[$mid])) {
+                $nilai_list_global[] = $nv;
+            }
+            // is_semester=1 diabaikan — dibangun ulang di bawah
+        }
+
+        // nilai_list_diniyah = dibangun dari penugasan mapel is_semester=1 di kelas ini
+        $penugasan_diniyah_pk = db_query(
+            "SELECT DISTINCT m.id as mapel_id, m.nama_mapel, m.nama_arab, m.kelompok,
+                             m.kode_mapel, m.parent_id, m.sub_label, m.urutan, m.merged_from
+             FROM guru_mapel_kelas gmk
+             INNER JOIN mapel m ON m.id = gmk.mapel_id
+             WHERE gmk.kelas_id = :kid AND gmk.tahun_ajaran_id = :ta AND m.is_semester = 1
+             ORDER BY m.kelompok, m.urutan, m.nama_mapel",
+            [':kid' => $siswa['kelas_id'], ':ta' => $ta_id]
+        );
+
+        $nilai_by_mid_sem_pk = [];
+        foreach ($nilai_list as $nv) {
+            $mid = (int)($nv['mapel_id'] ?? 0);
+            if (!empty($is_semester_flags_pk[$mid])) {
+                $nilai_by_mid_sem_pk[$mid] = $nv;
+            }
+        }
+
+        foreach ($penugasan_diniyah_pk as $pd) {
+            $mid = (int)$pd['mapel_id'];
+            if (isset($nilai_by_mid_sem_pk[$mid])) {
+                $nilai_list_diniyah[] = $nilai_by_mid_sem_pk[$mid];
+            } else {
+                $nilai_list_diniyah[] = [
+                    'id'              => null,
+                    'siswa_user_id'   => $siswa_uid,
+                    'mapel_id'        => $mid,
+                    'kelas_id'        => $siswa['kelas_id'],
+                    'tahun_ajaran_id' => $ta_id,
+                    'guru_user_id'    => null,
+                    'jenis_raport'    => $jenis,
+                    'bulan'           => null,
+                    'nilai_akhir'     => 0,
+                    'nilai_sas'       => 0,
+                    'predikat'        => null,
+                    'catatan'         => '',
+                    'deskripsi'       => '',
+                    'nama_mapel'      => $pd['nama_mapel'],
+                    'nama_arab'       => $pd['nama_arab'],
+                    'kelompok'        => $pd['kelompok'],
+                    'kode_mapel'      => $pd['kode_mapel'],
+                    'parent_id'       => $pd['parent_id'],
+                    'sub_label'       => $pd['sub_label'],
+                    'urutan'          => $pd['urutan'],
+                    'merged_from'     => $pd['merged_from'],
+                ];
+            }
+        }
+    }
 ?>
     <div class="student-raport-wrap" data-siswa="<?= $rank_idx + 1 ?>">
+        <?php if ($jenis === 'semester'): ?>
+        <?php include __DIR__ . '/raport_template_semester.php'; ?>
+        <?php else: ?>
         <?php include __DIR__ . '/raport_template.php'; ?>
+        <?php endif; ?>
     </div>
     <?php endforeach; ?>
 
@@ -575,6 +706,16 @@ foreach ($siswa_list as $rank_idx => $sw):
     function setUkuran(u) {
         const url = new URL(window.location.href);
         url.searchParams.set('ukuran', u);
+        window.location.href = url.toString();
+    }
+
+    function setSubPage(sp) {
+        const url = new URL(window.location.href);
+        if (sp === 'all') {
+            url.searchParams.delete('sub_page');
+        } else {
+            url.searchParams.set('sub_page', sp);
+        }
         window.location.href = url.toString();
     }
 

@@ -448,7 +448,11 @@ $row_no = 0;
             <!-- ── Baris Header Kelompok &mdash; bilingual, label khusus untuk C Pilihan & D ── -->
             <?php
           $kg = $row['kelompok'] ?? '';
-          if ($kg === 'C Pilihan') {
+          if ($kg === 'A' || $kg === 'A (Wajib)') {
+              $kg_label = $is_global
+                  ? 'Group A (Compulsory Subjects) / Kelompok A (Wajib)'
+                  : 'Kelompok A (Wajib) / Group A (Compulsory Subjects)';
+          } elseif ($kg === 'C Pilihan') {
               $kg_label = $lbl['kelompok_c_pil'];
           } elseif ($kg === 'D') {
               $kg_label = $lbl['kelompok_d'];

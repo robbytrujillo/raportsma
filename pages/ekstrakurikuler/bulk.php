@@ -22,7 +22,7 @@ $guru_status = $guru_detail['status'] ?? 'guru';
 
 // ── Penjaga akses: guru biasa (bukan koordinator, bukan wali_kelas) → tolak ──
 if ($role === 'guru' && $guru_status !== 'koordinator') {
-    flash('error', 'Akses ditolak. Hanya Koordinator Eskul yang dapat mengelola nilai ekstrakurikuler.');
+    flash('error', 'Akses ditolak. Hanya Koordinator Ekstrakurikuler yang dapat mengelola nilai ekstrakurikuler.');
     header('Location: /dashboard'); exit;
 }
 
@@ -155,6 +155,24 @@ if ($kelas_id && $ta_id) {
     foreach ($rows as $r) $existing[$r['siswa_user_id']] = $r;
 }
 
+// ── Ambil master nama eskul per tipe (untuk dropdown) ────────────
+$master_eskul = ['wajib'=>[], 'pilihan'=>[], 'tambahan'=>[]];
+// Tentukan filter unit dari kelas yang dipilih
+$kelas_unit_filter = '';
+if ($kelas_info) {
+    $unit_kelas = $kelas_info['unit'] ?? 'campuran';
+    // Ambil eskul yang unit-nya sesuai kelas atau 'campuran'
+    $rows_master = db_query(
+        "SELECT * FROM eskul_jenis WHERE is_aktif=1 AND (unit=:u OR unit='campuran') ORDER BY urutan,nama",
+        [':u' => $unit_kelas]
+    );
+} else {
+    $rows_master = db_query("SELECT * FROM eskul_jenis WHERE is_aktif=1 ORDER BY urutan,nama");
+}
+foreach ($rows_master as $rm) {
+    if (isset($master_eskul[$rm['tipe']])) $master_eskul[$rm['tipe']][] = $rm;
+}
+
 $tipe_labels = [
     'wajib'   => ['label'=>'Ekstrakurikuler Wajib',   'color'=>'#0891b2', 'bg'=>'#ecfeff', 'badge'=>'badge-blue'],
     'pilihan' => ['label'=>'Ekstrakurikuler Pilihan',  'color'=>'#16a34a', 'bg'=>'#f0fdf4', 'badge'=>'badge-green'],
@@ -176,10 +194,10 @@ $tipe_labels = [
                     <svg width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
                     </svg>
-                    Mode lihat saja — wali kelas tidak dapat mengubah nilai eskul
+                    Mode lihat saja — wali kelas tidak dapat mengubah nilai ekstrakurikuler
                 </span>
                 <?php else: ?>
-                Koordinator eskul / admin — wajib, pilihan &amp; tambahan
+                Koordinator ekstrakurikuler / admin — wajib, pilihan &amp; tambahan
                 <?php endif; ?>
             </p>
         </div>
@@ -225,13 +243,31 @@ $tipe_labels = [
         </div>
     </form>
 
-    <?php if (!$kelas_id): ?>
+    <?php if (empty($kelas_list)): ?>
     <div class="card">
         <div class="card-body empty-state">
-            <svg width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" class="mx-auto mb-3">
-                <circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>
+            <svg width="64" height="64" fill="none" stroke="#0891b2" stroke-width="1.2" viewBox="0 0 24 24" class="mx-auto mb-4">
+                <circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
             </svg>
-            <p>Pilih <strong>Kelas</strong> untuk memulai input nilai ekstrakurikuler.</p>
+            <div style="font-size:1rem;font-weight:700;color:#1f2937;margin-bottom:6px">Belum Ada Kelas yang Ditugaskan</div>
+            <p style="color:#6b7280;font-size:.88rem;max-width:360px;margin:0 auto 16px">
+                Anda belum memiliki penugasan kelas untuk tahun ajaran ini.<br>
+                Hubungi <strong>Admin</strong> untuk mendaftarkan kelas Anda.
+            </p>
+            <?php if (in_array($role,['admin','super_admin'])): ?>
+            <a href="/penugasan" class="btn btn-primary" style="border-radius:30px">Kelola Penugasan Guru</a>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php elseif (!$kelas_id): ?>
+    <div class="card">
+        <div class="card-body empty-state">
+            <svg width="56" height="56" fill="none" stroke="#0891b2" stroke-width="1.3" viewBox="0 0 24 24" class="mx-auto mb-3">
+                <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                <path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/>
+            </svg>
+            <div style="font-size:1rem;font-weight:700;color:#1f2937;margin-bottom:6px">Pilih Kelas Terlebih Dahulu</div>
+            <p style="color:#6b7280;font-size:.88rem">Pilih <strong>Tahun Ajaran</strong> dan <strong>Kelas</strong> di atas, lalu klik <strong>Tampilkan</strong>.</p>
         </div>
     </div>
     <?php else: ?>
@@ -400,18 +436,42 @@ $tipe_labels = [
                                     $pred_val    = $ex["predikat_$tipe"] ?? '';
                                     $deskrip_val = e($ex["deskripsi_$tipe"] ?? '');
                                 ?>
-                                <!-- Nama eskul -->
+                                <!-- Nama ekstrakurikuler (dropdown dari master, fallback input teks jika master kosong) -->
                                 <div class="form-group mb-3">
-                                    <label class="form-label text-xs" style="color:<?= $info['color'] ?>">Nama Eskul</label>
+                                    <label class="form-label text-xs" style="color:<?= $info['color'] ?>">Nama Ekstrakurikuler</label>
                                     <?php if ($is_readonly): ?>
                                     <div class="form-control" style="background:#f9fafb;font-size:.82rem;color:<?= $nama_val?'#1f2937':'#9ca3af' ?>">
                                         <?= $nama_val ?: '<em style="color:#d1d5db">—</em>' ?>
                                     </div>
+                                    <?php elseif (!empty($master_eskul[$tipe])): ?>
+                                    <select name="eskul_<?= $tipe ?>_<?= $s['id'] ?>"
+                                        class="form-control" style="font-size:.82rem">
+                                        <option value="">— Pilih Ekstrakurikuler <?= ucfirst($tipe) ?> —</option>
+                                        <?php foreach ($master_eskul[$tipe] as $me): ?>
+                                        <option value="<?= e($me['nama']) ?>"
+                                            <?= ($ex["eskul_$tipe"]??'')===$me['nama']?'selected':'' ?>>
+                                            <?= e($me['nama']) ?>
+                                        </option>
+                                        <?php endforeach; ?>
+                                        <!-- Jika nilai yang tersimpan tidak ada di master, tampilkan sebagai opsi tambahan -->
+                                        <?php if ($nama_val && !in_array($ex["eskul_$tipe"]??'', array_column($master_eskul[$tipe],'nama'))): ?>
+                                        <option value="<?= $nama_val ?>" selected><?= $nama_val ?> (kustom)</option>
+                                        <?php endif; ?>
+                                    </select>
+                                    <small style="color:#9ca3af;font-size:.7rem">
+                                        Kelola nama eskul di
+                                        <a href="/eskul" style="color:<?= $info['color'] ?>">Master Eskul</a>
+                                    </small>
                                     <?php else: ?>
+                                    <?php /* Fallback: master kosong → tetap bisa input bebas */ ?>
                                     <input type="text" name="eskul_<?= $tipe ?>_<?= $s['id'] ?>"
                                         value="<?= $nama_val ?>"
                                         class="form-control" style="font-size:.82rem"
                                         placeholder="Contoh: Pramuka">
+                                    <small style="color:#f97316;font-size:.7rem">
+                                        Belum ada master ekstrakurikuler <?= $tipe ?>.
+                                        <a href="/eskul" style="color:#f97316">Tambah di sini</a>
+                                    </small>
                                     <?php endif; ?>
                                 </div>
                                 <!-- Nilai -->
@@ -488,7 +548,7 @@ $tipe_labels = [
                 <svg width="14" height="14" fill="none" stroke="#92400e" stroke-width="2" viewBox="0 0 24 24">
                     <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/>
                 </svg>
-                <span style="font-size:.78rem;color:#92400e">Wali kelas hanya dapat melihat data nilai eskul. Hubungi Koordinator Eskul untuk mengubah nilai.</span>
+                <span style="font-size:.78rem;color:#92400e">Wali kelas hanya dapat melihat data nilai ekstrakurikuler. Hubungi Koordinator Ekstrakurikuler untuk mengubah nilai.</span>
             </div>
             <?php endif; ?>
         </div>
