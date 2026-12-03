@@ -1248,6 +1248,9 @@ function toggleDeskSiswa(sid) {
         const pred = document.getElementById(`pred_${sid}`)?.textContent.trim();
         if (!ta || !pred || pred === '-') return;
 
+        // Jangan koreksi jika textarea sedang aktif diketik
+        if (ta === document.activeElement) return;
+
         const current = ta.value.trim();
         if (current === '') {
             // Kosong: isi dari deskripsi kriteria yang sesuai predikat
@@ -1307,11 +1310,14 @@ function simpanDeskripsi(sid) {
  * Highlight kuning sementara agar user sadar ada perubahan.
  */
 function updateDeskPreview(kr, val) {
+    const focused = document.activeElement;
     document.querySelectorAll('[id^="pred_"]').forEach(predEl => {
         if (predEl.textContent.trim() !== kr) return;
         const sid = predEl.id.replace('pred_', '');
         const ta = document.getElementById(`deskArea_${sid}`);
         if (!ta) return;
+        // Jangan timpa textarea yang sedang aktif diketik user
+        if (ta === focused) return;
         ta.value = val;
         // Highlight kuning sementara sebagai indikator updated
         ta.style.borderColor = '#f59e0b';
@@ -1370,6 +1376,8 @@ function sinkronSemuaDeskripsi() {
         const ta = document.getElementById(`deskArea_${sid}`);
         if (!ta) return;
         if (deskNow[pred] === '') return; // skip jika deskripsi kanan masih kosong
+        // Jangan timpa textarea yang sedang aktif diketik user
+        if (ta === document.activeElement) return;
         ta.value = deskNow[pred];
         count++;
         // Highlight hijau sebentar

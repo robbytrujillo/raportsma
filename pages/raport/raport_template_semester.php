@@ -163,9 +163,9 @@ function render_header_sem(array $sekolah, string $logo_url, array $siswa, array
         <?= htmlspecialchars($judul_halaman) ?>
     </div>
     <div style="font-size:9pt;font-weight:400;font-style:italic"><?= $lbl_sub ?></div>
-    <div style="font-size:12pt;font-weight:700;text-transform:uppercase">
+    <!-- <div style="font-size:12pt;font-weight:700;text-transform:uppercase">
         TAHUN PELAJARAN <?= htmlspecialchars($ta['nama'] ?? '') ?>
-    </div>
+    </div> -->
 </div>
 
 <!-- ── IDENTITAS SISWA — layout 2 kolom (kiri+kanan) sama dg raport_template.php ── -->
@@ -182,7 +182,8 @@ function render_header_sem(array $sekolah, string $logo_url, array $siswa, array
                 <tr>
                     <td style="padding:1px 0;font-weight:600"><?= $lbl_nisn ?></td>
                     <td>:</td>
-                    <td><?= htmlspecialchars(($siswa['nis'] ?? '') . ($siswa['nisn'] ? ' / '.$siswa['nisn'] : '')) ?>
+                    <!-- <td><?= htmlspecialchars(($siswa['nis'] ?? '') . ($siswa['nisn'] ? ' / '.$siswa['nisn'] : '')) ?> -->
+                    <td><?= htmlspecialchars(($siswa['nisn'] ?? '')) ?>
                     </td>
                 </tr>
                 <tr>
@@ -460,7 +461,7 @@ if (show_subpage('1', $show_all, $show_pg)):
     <!-- A. SIKAP -->
     <div
         style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;margin:10px 0 6px;text-transform:uppercase">
-        A. SIKAP</div>
+        A. SIKAP / <i>Attitude</i></div>
 
     <!-- 1. Sikap Spiritual -->
     <div
@@ -655,16 +656,16 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
             </th>
         </tr>
         <tr style="background:#fff">
-            <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
-            <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
-            <th style="border:1px solid #000;padding:4px 6px;text-align:left">
+            <!-- <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
+            <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th> -->
+            <th style="border:1px solid #000;padding:5px 8px;text-align:left">
                 <?= $is_global ? 'Subject / <em>Mata Pelajaran</em>' : 'Nama Mata Pelajaran' ?>
             </th>
             <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">
                 <?= $is_global ? 'Angka / <em>Score</em>' : 'Angka' ?>
             </th>
             <th style="border:1px solid #000;padding:4px 8px;text-align:center">
-                <?= $is_global ? 'Capaian Kompetensi / <em>Competency Achievement</em>' : 'Capaian Kompetensi / Deskripsi' ?>
+                <?= $is_global ? 'Capaian Kompetensi / <em>Competency Achievement</em>' : 'Capaian Kompetensi / Competency Achievement' ?>
             </th>
         </tr>
     </thead>
@@ -800,9 +801,10 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
 
 // ── Shared kg_labels (sama untuk 2a dan 2b) ──────────────────────────────
 $kg_labels_sem = [
+    ''            => 'Kelompok A (Wajib) / Group A (Compulsory Subjects)',
     'A'           => 'Kelompok A (Wajib) / Group A (Compulsory Subjects)',
     'A (Wajib)'   => 'Kelompok A (Wajib) / Group A (Compulsory Subjects)',
-    'B'           => 'Kelompok B (Peminatan)',
+    'B'           => 'Kelompok B (Peminatan) / Group B (Specialization Subjects)',
     'C'           => 'Kelompok C',
     'C Pilihan'   => 'Kelompok C (Mapel Pilihan)',
     'D'           => 'Kelompok D',
@@ -833,23 +835,16 @@ if (show_subpage('2a', $show_all, $show_pg)):
 
     <table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
         <thead>
-            <tr style="background:#fff">
+            <tr style="background:#e8e8e8">
                 <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:34%">
-                    MATA PELAJARAN
-                    <?php if ($is_global): ?><div style="font-weight:400;font-size:8.5pt;font-style:italic">Subject
-                    </div><?php endif; ?>
+                    MATA PELAJARAN<?php if ($is_global): ?><br><span style="font-weight:400;font-size:8.5pt;font-style:italic">Subjects</span><?php endif; ?>
                 </th>
-                <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
-                    NILAI PENGETAHUAN<?php if ($is_global): ?><br><span
-                        style="font-size:8.5pt;font-weight:400;font-style:italic">Cognitive Score</span><?php endif; ?>
+                <th style="border:1px solid #000;padding:5px 8px;text-align:center;width:52px">
+                    Angka<?php if ($is_global): ?><br><span style="font-weight:400;font-size:8.5pt;font-style:italic">/ Score</span><?php endif; ?>
                 </th>
-            </tr>
-            <tr style="background:#fff">
-                <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
-                <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
-                <th style="border:1px solid #000;padding:4px 6px;text-align:left">Nama Mata Pelajaran</th>
-                <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">Angka</th>
-                <th style="border:1px solid #000;padding:4px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
+                <th style="border:1px solid #000;padding:5px 8px;text-align:center">
+                    Capaian Kompetensi<?php if ($is_global): ?> / <em style="font-weight:400">Competency Achievement</em><?php endif; ?>
+                </th>
             </tr>
         </thead>
         <tbody>
@@ -1014,27 +1009,20 @@ if ($is_diniyah && show_subpage('2b', $show_all, $show_pg)):
 
     <!-- B. Pengetahuan dan Keterampilan (Diniyah) -->
     <div style="font-size:11.5pt;font-weight:700;font-family:'Times New Roman',serif;
-              margin:10px 0 6px;text-transform:uppercase">B. PENGETAHUAN DAN KETERAMPILAN (DINIYAH)</div>
+              margin:10px 0 6px;text-transform:uppercase">B. PENGETAHUAN DAN KETERAMPILAN</div>
 
     <table class="raport-nilai-table" style="font-family:'Times New Roman',serif;font-size:10pt">
         <thead>
-            <tr style="background:#fff">
+            <tr style="background:#e8e8e8">
                 <th colspan="3" style="border:1px solid #000;padding:5px 8px;text-align:center;width:34%">
-                    MATA PELAJARAN
-                    <?php if ($is_global): ?><div style="font-weight:400;font-size:8.5pt;font-style:italic">Subject
-                    </div><?php endif; ?>
+                    MATA PELAJARAN<?php if ($is_global): ?><br><span style="font-weight:400;font-size:8.5pt;font-style:italic">Subjects</span><?php endif; ?>
                 </th>
-                <th colspan="2" style="border:1px solid #000;padding:5px 8px;text-align:center">
-                    NILAI PENGETAHUAN<?php if ($is_global): ?><br><span
-                        style="font-size:8.5pt;font-weight:400;font-style:italic">Cognitive Score</span><?php endif; ?>
+                <th style="border:1px solid #000;padding:5px 8px;text-align:center;width:52px">
+                    Angka<?php if ($is_global): ?><br><span style="font-weight:400;font-size:8.5pt;font-style:italic">/ Score</span><?php endif; ?>
                 </th>
-            </tr>
-            <tr style="background:#fff">
-                <th style="border:1px solid #000;padding:4px 6px;width:26px;text-align:center"></th>
-                <th style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center"></th>
-                <th style="border:1px solid #000;padding:4px 6px;text-align:left">Nama Mata Pelajaran</th>
-                <th style="border:1px solid #000;padding:4px 8px;text-align:center;width:52px">Angka</th>
-                <th style="border:1px solid #000;padding:4px 8px;text-align:center">Capaian Kompetensi / Deskripsi</th>
+                <th style="border:1px solid #000;padding:5px 8px;text-align:center">
+                    Capaian Kompetensi<?php if ($is_global): ?> / <em style="font-weight:400">Competency Achievement</em><?php endif; ?>
+                </th>
             </tr>
         </thead>
         <tbody>
@@ -1285,7 +1273,8 @@ if (show_subpage('3', $show_all, $show_pg)):
                     </tr>
                     <tr>
                         <td style="border:1px solid #000;padding:4px 8px;font-size:9.5pt">Tanpa Keterangan /
-                            <em>Absence</em></td>
+                            <em>Absence</em>
+                        </td>
                         <td style="border:1px solid #000;padding:4px 8px;text-align:center;font-weight:700">
                             <?= (int)($absensi['alpa'] ?? 0) ?: '-' ?></td>
                     </tr>
