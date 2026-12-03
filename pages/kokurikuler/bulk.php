@@ -115,7 +115,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'prestasi' && $kelas_id && $ta
         ['header'=>'Keterangan 4','field'=>'k4','width'=>28,'required'=>false,'type'=>'text','format'=>'@'],
         ['header'=>'Prestasi 5','field'=>'p5','width'=>22,'required'=>false,'type'=>'text','format'=>'@'],
         ['header'=>'Keterangan 5','field'=>'k5','width'=>28,'required'=>false,'type'=>'text','format'=>'@'],
-        ['header'=>'Catatan Wali','field'=>'catatan','width'=>36,'required'=>false,'type'=>'text','format'=>'@'],
+        ['header'=>'Catatan Wali','field'=>'catatan_wali','width'=>36,'required'=>false,'type'=>'text','format'=>'@'],
+        ['header'=>'Catatan Kokurikuler','field'=>'catatan_kokurikuler','width'=>40,'required'=>false,'type'=>'text','format'=>'@'],
         ['header'=>'Sikap Spiritual','field'=>'spiritual','width'=>16,'required'=>false,'type'=>'dropdown',
          'dropdown'=>['SANGAT BAIK','BAIK','CUKUP','KURANG']],
         ['header'=>'Sikap Sosial','field'=>'sosial','width'=>16,'required'=>false,'type'=>'dropdown',
@@ -131,7 +132,8 @@ if (isset($_GET['export']) && $_GET['export'] === 'prestasi' && $kelas_id && $ta
             $ex['prestasi_3']??'', $ex['ket_3']??'',
             $ex['prestasi_4']??'', $ex['ket_4']??'',
             $ex['prestasi_5']??'', $ex['ket_5']??'',
-            $ex['catatan_wali']??'', $ex['sikap_spiritual']??'', $ex['sikap_sosial']??'',
+            $ex['catatan_wali']??'', $ex['catatan_kokurikuler']??'',
+            $ex['sikap_spiritual']??'', $ex['sikap_sosial']??'',
         ];
     }
     $fn = 'kokurikuler_prestasi_'.preg_replace('/[^a-z0-9]/i','_',$kelas_e['nama_kelas']).'_'.date('Ymd').'.xlsx';
@@ -140,7 +142,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'prestasi' && $kelas_id && $ta
         'info_rows' => [['Kelas',$kelas_e['nama_kelas']],['Tahun Ajaran',$ta_e['nama'].' Sem.'.$ta_e['semester']]],
         'columns'   => $cols,
         'examples'  => $rows_e,
-        'note'      => 'Isi kolom yang diperlukan saja. Prestasi 1-5 boleh dikosongkan.',
+        'note'      => 'Isi kolom yang diperlukan saja. Prestasi 1-5 boleh dikosongkan. Catatan Kokurikuler = narasi kegiatan kokurikuler.',
     ]);
     exit;
 }
@@ -234,7 +236,9 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='import_pres
         $siswa = db_row("SELECT u.id FROM users u INNER JOIN siswa s ON s.user_id=u.id WHERE s.nis=:nis AND s.kelas_id=:kid",[':nis'=>$nis,':kid'=>$p_kelas]);
         if (!$siswa) { $skipped++; continue; }
         $sid = (int)$siswa['id'];
-        $ss = trim($row[14]??''); $so = trim($row[15]??'');
+        $cw  = trim($row[13]??'');
+        $ckk = trim($row[14]??'');
+        $ss  = trim($row[15]??''); $so = trim($row[16]??'');
         if (!in_array($ss,$predikat_opts)) $ss = null;
         if (!in_array($so,$predikat_opts)) $so = null;
         try {
@@ -255,8 +259,16 @@ if ($_SERVER['REQUEST_METHOD']==='POST' && ($_POST['action']??'')==='import_pres
                  ':p3'=>trim($row[7]??''),':k3'=>trim($row[8]??''),
                  ':p4'=>trim($row[9]??''),':k4'=>trim($row[10]??''),
                  ':p5'=>trim($row[11]??''),':k5'=>trim($row[12]??''),
-                 ':cw'=>trim($row[13]??''),':ss'=>$ss,':so'=>$so,':uid'=>$user['id']]
+                 ':cw'=>$cw,':ss'=>$ss,':so'=>$so,':uid'=>$user['id']]
             );
+            // catatan_kokurikuler terpisah (kolom baru, mungkin belum ada)
+            try {
+                db_execute(
+                    "UPDATE kokurikuler SET catatan_kokurikuler=:ckk
+                     WHERE siswa_user_id=:sid AND kelas_id=:kid AND tahun_ajaran_id=:ta",
+                    [':ckk'=>$ckk,':sid'=>$sid,':kid'=>$p_kelas,':ta'=>$p_ta]
+                );
+            } catch (\Throwable $e2) { /* kolom belum ada — abaikan */ }
             $saved++;
         } catch (\Throwable $e) { $skipped++; error_log('import_prestasi row error: '.$e->getMessage()); }
     }

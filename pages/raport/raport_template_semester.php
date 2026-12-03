@@ -168,56 +168,77 @@ function render_header_sem(array $sekolah, string $logo_url, array $siswa, array
     </div> -->
 </div>
 
-<!-- ── IDENTITAS SISWA — layout 2 kolom (kiri+kanan) sama dg raport_template.php ── -->
-<table style="width:100%;font-size:9pt;margin:10px 0 12px;
+<!-- ── IDENTITAS SISWA ── -->
+<?php
+// Nama sekolah: Title Case, lalu kembalikan singkatan umum ke UPPERCASE
+$nama_sek_display = ucwords(strtolower($sekolah['nama_sekolah'] ?? ''));
+$nama_sek_display = str_ireplace(
+    ['Sma ', 'Smk ', 'Sd ', 'Smp ', 'Mi ', 'Ma ', 'Mts '],
+    ['SMA ', 'SMK ', 'SD ', 'SMP ', 'MI ', 'MA ', 'MTs '],
+    $nama_sek_display
+);
+
+// Alamat: ambil 5 kata pertama saja (misal "Jl. Bungur II No. 77")
+$alamat_full  = $sekolah['alamat'] ?? '';
+$alamat_short = implode(' ', array_slice(explode(' ', $alamat_full), 0, 5));
+?>
+<table style="width:100%;font-size:10pt;margin:8px 0 10px;
               font-family:'Times New Roman',serif;border-collapse:collapse">
     <tr>
-        <td style="width:50%;vertical-align:top">
-            <table style="font-family:'Times New Roman',serif;font-size:9pt">
+        <td style="width:50%;vertical-align:top;padding-right:6px">
+            <table style="font-family:'Times New Roman',serif;font-size:10pt;width:100%;table-layout:fixed">
+                <colgroup>
+                    <col style="width:138px">
+                    <col style="width:8px">
+                    <col>
+                </colgroup>
                 <tr>
-                    <td style="width:140px;padding:1px 0;font-weight:600"><?= $lbl_nama ?></td>
-                    <td style="width:12px">:</td>
-                    <td style="font-weight:600"><?= htmlspecialchars($siswa['nama_lengkap'] ?? '') ?></td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>Nama</strong> <em>/Name</em></td>
+                    <td style="padding:1px 3px">:</td>
+                    <td style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= htmlspecialchars($siswa['nama_lengkap'] ?? '') ?></td>
                 </tr>
                 <tr>
-                    <td style="padding:1px 0;font-weight:600"><?= $lbl_nisn ?></td>
-                    <td>:</td>
-                    <!-- <td><?= htmlspecialchars(($siswa['nis'] ?? '') . ($siswa['nisn'] ? ' / '.$siswa['nisn'] : '')) ?> -->
-                    <td><?= htmlspecialchars(($siswa['nisn'] ?? '')) ?>
-                    </td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>NISN</strong> <em>/Student's ID</em></td>
+                    <td style="padding:1px 3px">:</td>
+                    <td><?= htmlspecialchars($siswa['nisn'] ?? '') ?></td>
                 </tr>
                 <tr>
-                    <td style="padding:1px 0;font-weight:600"><?= $lbl_sek ?></td>
-                    <td>:</td>
-                    <td><?= htmlspecialchars($sekolah['nama_sekolah'] ?? '') ?></td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>Nama Sekolah</strong> <em>/School</em></td>
+                    <td style="padding:1px 3px">:</td>
+                    <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= htmlspecialchars($nama_sek_display) ?></td>
                 </tr>
                 <tr>
-                    <td style="padding:1px 0;font-weight:600"><?= $lbl_almt ?></td>
-                    <td>:</td>
-                    <td><?= htmlspecialchars($sekolah['alamat'] ?? '') ?></td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>Alamat</strong> <em>/Address</em></td>
+                    <td style="padding:1px 3px">:</td>
+                    <td style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= htmlspecialchars($alamat_short) ?></td>
                 </tr>
             </table>
         </td>
-        <td style="width:50%;vertical-align:top">
-            <table style="font-family:'Times New Roman',serif;font-size:9pt">
+        <td style="width:50%;vertical-align:top;padding-left:6px">
+            <table style="font-family:'Times New Roman',serif;font-size:10pt;width:100%;table-layout:fixed">
+                <colgroup>
+                    <col style="width:185px">
+                    <col style="width:8px">
+                    <col>
+                </colgroup>
                 <tr>
-                    <td style="width:160px;padding:1px 0;font-weight:600"><?= $lbl_kelas ?></td>
-                    <td style="width:12px">:</td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>Kelas</strong> <em>/Class</em></td>
+                    <td style="padding:1px 3px">:</td>
                     <td><?= htmlspecialchars($siswa['nama_kelas'] ?? '') ?></td>
                 </tr>
                 <tr>
-                    <td style="padding:1px 0;font-weight:600"><?= $lbl_fase ?></td>
-                    <td>:</td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>Fase</strong> / <em>Phase</em></td>
+                    <td style="padding:1px 3px">:</td>
                     <td><?= htmlspecialchars($fase) ?></td>
                 </tr>
                 <tr>
-                    <td style="padding:1px 0;font-weight:600"><?= $lbl_sem ?></td>
-                    <td>:</td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>Semester</strong> <em>/Semester</em></td>
+                    <td style="padding:1px 3px">:</td>
                     <td><?= htmlspecialchars($semester_text) ?></td>
                 </tr>
                 <tr>
-                    <td style="padding:1px 0;font-weight:600"><?= $lbl_ta ?></td>
-                    <td>:</td>
+                    <td style="padding:1px 0;white-space:nowrap"><strong>Tahun Pelajaran</strong> <em>/Academic Year</em></td>
+                    <td style="padding:1px 3px">:</td>
                     <td><?= htmlspecialchars($ta['nama'] ?? '') ?></td>
                 </tr>
             </table>
