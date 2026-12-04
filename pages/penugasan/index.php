@@ -64,8 +64,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $_ret_q   = trim($_POST['_ret_q']    ?? '');
     $_ret_p   = max(1, (int)($_POST['_ret_p']  ?? 1));
     $_ret_per = (int)($_POST['_ret_per'] ?? 10);
+    $_ret_ism = in_array($_POST['_ret_ism'] ?? '', ['reguler','semester']) ? $_POST['_ret_ism'] : '';
     $_ret_params = ['page' => 'penugasan'];
     if ($_ret_ta)        $_ret_params['ta']  = $_ret_ta;
+    if ($_ret_ism !== '') $_ret_params['ism'] = $_ret_ism;
     if ($_ret_q !== '')  $_ret_params['q']   = $_ret_q;
     if ($_ret_p > 1)     $_ret_params['p']   = $_ret_p;
     if ($_ret_per !== 10) $_ret_params['per'] = $_ret_per;
@@ -471,6 +473,7 @@ $qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'ism'=>$ism_tab,'q'
                                     onsubmit="return confirm('Hapus penugasan ini?')">
                                     <?= csrf_field() ?>
                                     <input type="hidden" name="_ret_ta" value="<?= $ta_id ?>">
+                                    <input type="hidden" name="_ret_ism" value="<?= e($ism_tab) ?>">
                                     <input type="hidden" name="_ret_q" value="<?= e($search_p) ?>">
                                     <input type="hidden" name="_ret_p" value="<?= $page_n ?>">
                                     <input type="hidden" name="_ret_per" value="<?= $per ?>">
@@ -530,6 +533,7 @@ $qstr_p = http_build_query(['page'=>'penugasan','ta'=>$ta_id,'ism'=>$ism_tab,'q'
         <form method="POST" action="/penugasan">
             <?= csrf_field() ?>
             <input type="hidden" name="_ret_ta" value="<?= $ta_id ?>">
+            <input type="hidden" name="_ret_ism" value="<?= e($ism_tab) ?>">
             <input type="hidden" name="_ret_q" value="<?= e($search_p) ?>">
             <input type="hidden" name="_ret_p" value="<?= $page_n ?>">
             <input type="hidden" name="_ret_per" value="<?= $per ?>">
@@ -683,6 +687,7 @@ document.querySelector('[onclick="Modal.open(\'modalPenugasan\')"]')
             <?= csrf_field() ?>
             <input type="hidden" name="action" value="duplikasi_penugasan">
             <input type="hidden" name="_ret_ta" value="<?= $ta_id ?>">
+            <input type="hidden" name="_ret_ism" value="<?= e($ism_tab) ?>">
             <input type="hidden" name="_ret_q" value="">
             <input type="hidden" name="_ret_p" value="1">
             <input type="hidden" name="_ret_per" value="10">

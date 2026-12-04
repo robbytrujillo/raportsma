@@ -378,8 +378,7 @@ function run_auto_migrations(): void {
             // Pastikan DEFAULT sudah 'both' (bisa berbeda jika kolom dibuat versi lama)
             $pdo->exec("ALTER TABLE mapel MODIFY COLUMN halaman_sem ENUM('2a','2b','both') NOT NULL DEFAULT 'both'
                 COMMENT 'Mapel is_semester=1: halaman rapor semester yang menampilkan mapel ini (2a/2b/both)'");
-            // Update baris lama yang masih '2b' karena default lama — set ke 'both'
-            $pdo->exec("UPDATE mapel SET halaman_sem='both' WHERE is_semester=1 AND halaman_sem='2b'");
+            // Jangan overwrite halaman_sem='2b' — nilai itu adalah pilihan user yang valid.
         }
     } catch (\Throwable $e) { error_log('Migration v17 halaman_sem: '.$e->getMessage()); }
 
@@ -411,6 +410,18 @@ function run_auto_migrations(): void {
                 COMMENT '1=aktif tampil di rapor & form input, 0=nonaktif' AFTER deskripsi_sikap");
         }
     } catch (\Throwable $e) { error_log('Migration v20 deskripsi_sikap_aktif: '.$e->getMessage()); }
+
+    // v21: perluas ENUM kelompok di tabel mapel agar mencakup 'A (Wajib)'
+    // Sebelumnya hanya: 'A','B','C','C Pilihan','D','Muatan Lokal'
+    // MySQL diam-diam menyimpan '' jika nilai tidak ada di ENUM
+    try {
+        $col_kg = $pdo->query("SHOW COLUMNS FROM mapel LIKE 'kelompok'")->fetch();
+        if ($col_kg && strpos($col_kg['Type'], 'A (Wajib)') === false) {
+            $pdo->exec("ALTER TABLE mapel MODIFY COLUMN kelompok
+                ENUM('A','A (Wajib)','B','C','C Pilihan','D','Muatan Lokal') DEFAULT 'A'
+                COMMENT 'Kelompok mapel'");
+        }
+    } catch (\Throwable $e) { error_log('Migration v21 kelompok enum: '.$e->getMessage()); }
 
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();

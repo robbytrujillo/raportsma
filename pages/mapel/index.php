@@ -384,6 +384,7 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
                     <div class="form-group">
                         <label class="form-label">Kelompok</label>
                         <select name="kelompok" id="mapelKelompok" class="form-control">
+                            <option value="">-- Pilih Kelompok --</option>
                             <?php foreach ($kelompok_opts as $kg): ?>
                             <option value="<?= $kg ?>"><?= $kg ?></option>
                             <?php endforeach; ?>
@@ -585,7 +586,7 @@ function editMapel(data) {
     document.getElementById('mapelKode').value     = data.kode_mapel  || '';
     document.getElementById('mapelNama').value     = data.nama_mapel  || '';
     document.getElementById('mapelNamaArab').value = data.nama_arab   || '';
-    document.getElementById('mapelKelompok').value = data.kelompok    || 'A';
+    document.getElementById('mapelKelompok').value = data.kelompok    || '';
     document.getElementById('mapelParent').value   = data.parent_id   || '';
     document.getElementById('mapelSubLabel').value = data.sub_label   || '';
     document.getElementById('mapelUrutan').value   = data.urutan      || 0;
@@ -620,5 +621,8 @@ function editMapel(data) {
     renderMergedTags();
     toggleMergePanel();
     Modal.open('modalMapel');
+    // Scroll modal body ke atas agar panel halaman_sem terlihat
+    var mb = document.querySelector('#modalMapel .modal-body');
+    if (mb) mb.scrollTop = 0;
 }
 </script>

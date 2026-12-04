@@ -11,6 +11,7 @@
  */
 require_once __DIR__ . '/../../auth.php';
 require_once __DIR__ . '/../../db.php';
+require_once __DIR__ . '/../../excel.php';
 
 // Semua guru, wali_kelas, admin boleh masuk — guru biasa non-koordinator ditolak di bawah
 require_role(['admin','super_admin','guru','wali_kelas']);
@@ -108,6 +109,131 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'simpa
     exit;
 }
 
+// ── GET: download template Excel ekstrakurikuler ────────────────
+if (isset($_GET['download_template']) && $kelas_id && $ta_id) {
+    $kelas_row = db_row('SELECT * FROM kelas WHERE id=:id', [':id' => $kelas_id]);
+    $ta_row    = db_row('SELECT * FROM tahun_ajaran WHERE id=:id', [':id' => $ta_id]);
+
+    // Daftar siswa
+    $siswa_tmpl = db_query(
+        "SELECT u.id, u.nama_lengkap, s.nis
+         FROM users u INNER JOIN siswa s ON s.user_id=u.id
+         WHERE s.kelas_id=:kid ORDER BY u.nama_lengkap",
+        [':kid' => $kelas_id]
+    );
+
+    // Data existing
+    $existing_tmpl = [];
+    $rows_ex = db_query(
+        "SELECT * FROM ekstrakurikuler WHERE kelas_id=:kid AND tahun_ajaran_id=:ta",
+        [':kid' => $kelas_id, ':ta' => $ta_id]
+    );
+    foreach ($rows_ex as $r) $existing_tmpl[$r['siswa_user_id']] = $r;
+
+    // Master eskul per tipe
+    $master_tmpl = ['wajib'=>[], 'pilihan'=>[], 'tambahan'=>[]];
+    $kelas_unit_tmpl = $kelas_row['unit'] ?? 'campuran';
+    $rows_m = db_query(
+        "SELECT * FROM eskul_jenis WHERE is_aktif=1 AND (unit=:u OR unit='campuran') ORDER BY tipe,urutan,nama",
+        [':u' => $kelas_unit_tmpl]
+    );
+    foreach ($rows_m as $rm) {
+        if (isset($master_tmpl[$rm['tipe']])) $master_tmpl[$rm['tipe']][] = $rm['nama'];
+    }
+
+    $nama_kelas = $kelas_row['nama_kelas'] ?? '-';
+    $nama_ta    = ($ta_row['nama'] ?? '-') . ' Sem.' . ($ta_row['semester'] ?? '');
+
+    // Kolom: No | NIS | Nama Siswa | Eskul Wajib | Nilai Wajib | Predikat Wajib | Deskripsi Wajib
+    //             | Eskul Pilihan | Nilai Pilihan | Predikat Pilihan | Deskripsi Pilihan
+    //             | Eskul Tambahan | Nilai Tambahan | Predikat Tambahan | Deskripsi Tambahan
+    $drop_wajib    = array_values($master_tmpl['wajib'])    ?: ['(isi manual)'];
+    $drop_pilihan  = array_values($master_tmpl['pilihan'])  ?: ['(isi manual)'];
+    $drop_tambahan = array_values($master_tmpl['tambahan']) ?: ['(isi manual)'];
+    $drop_predikat = $predikat_opts;
+
+    $columns = [
+        ['header'=>'No',          'field'=>'no',           'width'=>5,  'type'=>'number', 'example'=>'1'],
+        ['header'=>'NIS',         'field'=>'nis',           'width'=>14, 'type'=>'text',   'format'=>'@',
+            'note'=>'Nomor Induk Siswa — jangan diubah', 'example'=>'2026001'],
+        ['header'=>'Nama Siswa',  'field'=>'nama',          'width'=>28, 'type'=>'text',   'example'=>'Nama Contoh'],
+        // Wajib
+        ['header'=>'Nama Eskul Wajib',     'field'=>'eskul_wajib',     'width'=>24,
+            'type'=>'dropdown', 'dropdown'=>$drop_wajib,
+            'note'=>'Pilih nama ekstrakurikuler wajib dari dropdown, atau ketik manual.',
+            'example'=>$drop_wajib[0]??''],
+        ['header'=>'Nilai Wajib',          'field'=>'nilai_wajib',     'width'=>13, 'type'=>'number',
+            'note'=>'Nilai 0–100', 'example'=>'90'],
+        ['header'=>'Predikat Wajib',       'field'=>'predikat_wajib',  'width'=>16,
+            'type'=>'dropdown', 'dropdown'=>$drop_predikat,
+            'note'=>'Pilih: Sangat Baik / Baik / Cukup / Kurang', 'example'=>'Baik'],
+        ['header'=>'Deskripsi Wajib',      'field'=>'deskripsi_wajib', 'width'=>38, 'type'=>'text',
+            'note'=>'Deskripsi singkat partisipasi/pencapaian', 'example'=>'Aktif mengikuti kegiatan dengan baik'],
+        // Pilihan
+        ['header'=>'Nama Eskul Pilihan',   'field'=>'eskul_pilihan',   'width'=>24,
+            'type'=>'dropdown', 'dropdown'=>$drop_pilihan,
+            'note'=>'Pilih nama ekstrakurikuler pilihan dari dropdown, atau ketik manual.',
+            'example'=>$drop_pilihan[0]??''],
+        ['header'=>'Nilai Pilihan',        'field'=>'nilai_pilihan',   'width'=>13, 'type'=>'number',
+            'note'=>'Nilai 0–100', 'example'=>'85'],
+        ['header'=>'Predikat Pilihan',     'field'=>'predikat_pilihan','width'=>16,
+            'type'=>'dropdown', 'dropdown'=>$drop_predikat, 'example'=>'Baik'],
+        ['header'=>'Deskripsi Pilihan',    'field'=>'deskripsi_pilihan','width'=>38, 'type'=>'text',
+            'example'=>'Menunjukkan kemampuan dan minat yang baik'],
+        // Tambahan
+        ['header'=>'Nama Eskul Tambahan',  'field'=>'eskul_tambahan',  'width'=>24,
+            'type'=>'dropdown', 'dropdown'=>$drop_tambahan,
+            'note'=>'Pilih nama ekstrakurikuler tambahan dari dropdown, atau ketik manual.',
+            'example'=>$drop_tambahan[0]??''],
+        ['header'=>'Nilai Tambahan',       'field'=>'nilai_tambahan',  'width'=>13, 'type'=>'number',
+            'note'=>'Nilai 0–100', 'example'=>'80'],
+        ['header'=>'Predikat Tambahan',    'field'=>'predikat_tambahan','width'=>16,
+            'type'=>'dropdown', 'dropdown'=>$drop_predikat, 'example'=>'Cukup'],
+        ['header'=>'Deskripsi Tambahan',   'field'=>'deskripsi_tambahan','width'=>38, 'type'=>'text',
+            'example'=>'Cukup aktif dalam kegiatan'],
+    ];
+
+    // Baris data: satu baris per siswa, pre-fill dengan data existing
+    $examples = [];
+    foreach ($siswa_tmpl as $i => $s) {
+        $ex = $existing_tmpl[$s['id']] ?? null;
+        $examples[] = [
+            $i + 1,                                        // No
+            $s['nis'],                                     // NIS
+            $s['nama_lengkap'],                            // Nama
+            $ex['eskul_wajib']    ?? '',                   // Eskul Wajib
+            $ex && $ex['nilai_wajib']    !== null ? (float)$ex['nilai_wajib']    : '',
+            $ex['predikat_wajib'] ?? '',
+            $ex['deskripsi_wajib']?? '',
+            $ex['eskul_pilihan']  ?? '',                   // Eskul Pilihan
+            $ex && $ex['nilai_pilihan']  !== null ? (float)$ex['nilai_pilihan']  : '',
+            $ex['predikat_pilihan'] ?? '',
+            $ex['deskripsi_pilihan']?? '',
+            $ex['eskul_tambahan'] ?? '',                   // Eskul Tambahan
+            $ex && $ex['nilai_tambahan'] !== null ? (float)$ex['nilai_tambahan'] : '',
+            $ex['predikat_tambahan'] ?? '',
+            $ex['deskripsi_tambahan']?? '',
+        ];
+    }
+
+    $safe_kelas = preg_replace('/[^A-Za-z0-9\-_]/', '_', $nama_kelas);
+    $filename   = "Template_Eskul_{$safe_kelas}_{$ta_row['semester']}.xlsx";
+
+    xlsx_template($filename, [
+        'title'     => 'Template Import Nilai Ekstrakurikuler',
+        'info_rows' => [
+            ['Kelas',         $nama_kelas],
+            ['Tahun Ajaran',  $nama_ta],
+            ['Jumlah Siswa',  count($siswa_tmpl) . ' murid'],
+        ],
+        'note'      => 'Isi kolom nilai, predikat, dan deskripsi untuk setiap siswa. '
+                     . 'Kolom NIS & Nama jangan diubah. Kosongkan jika tidak ada eskul untuk tipe tersebut.',
+        'columns'   => $columns,
+        'examples'  => $examples,
+    ]);
+    exit; // xlsx_template sudah exit, ini safety
+}
+
 // ── Ambil daftar kelas sesuai hak akses ─────────────────────────
 if (in_array($role, ['admin','super_admin'])) {
     // Admin: semua kelas di TA ini
@@ -202,6 +328,18 @@ $tipe_labels = [
             </p>
         </div>
         <div class="flex gap-2 flex-wrap">
+            <?php if ($kelas_id && $ta_id): ?>
+            <a href="/ekstrakurikuler.bulk?ta=<?= $ta_id ?>&kelas=<?= $kelas_id ?>&download_template=1"
+               class="btn btn-secondary" style="border-radius:30px;border-color:#16a34a;color:#16a34a"
+               title="Download template Excel untuk isi/import nilai ekstrakurikuler kelas ini">
+                <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Download Template Excel
+            </a>
+            <?php endif; ?>
             <a href="/raport" class="btn btn-secondary" style="border-radius:30px">
                 <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <polyline points="15 18 9 12 15 6"/>

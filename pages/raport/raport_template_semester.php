@@ -248,6 +248,15 @@ $alamat_short = implode(' ', array_slice(explode(' ', $alamat_full), 0, 5));
 <?php
 }
 
+// ── Helper: render nama mapel — bagian setelah '/' dibuat italic tanpa bold ──
+function fmt_nama_mapel(string $nama): string {
+    $pos = strpos($nama, '/');
+    if ($pos === false) return htmlspecialchars($nama);
+    $before = htmlspecialchars(rtrim(substr($nama, 0, $pos)));
+    $after  = htmlspecialchars(ltrim(substr($nama, $pos + 1)));
+    return $before . ' / <em style="font-weight:normal">' . $after . '</em>';
+}
+
 // ── Helper: render tabel nilai ────────────────────────────────────────────
 // $nilai_arr        = nilai_list yang sudah difilter
 // $nilai_all_by_mid = semua nilai reguler (mapel_id=>nilai_akhir) untuk hitung merger
@@ -378,7 +387,7 @@ function render_nilai_table_sem(array $nilai_arr, array $sekolah, string $sectio
             <td style="border:1px solid #000;padding:4px 6px;width:18px;text-align:center;font-size:8.5pt">
                 <?= htmlspecialchars($mi['kode_mapel'] ?? '') ?></td>
             <td style="border:1px solid #000;padding:4px 8px">
-                <?= htmlspecialchars($nama_tampil) ?>
+                <?= fmt_nama_mapel($nama_tampil) ?>
                 <?php if (!empty($n['_is_merged'])): ?>
                 <span style="font-size:.7em;color:#0891b2;vertical-align:super"
                     title="Nilai dihitung otomatis dari rata-rata mapel sumber">∑</span>
@@ -396,7 +405,7 @@ function render_nilai_table_sem(array $nilai_arr, array $sekolah, string $sectio
           // group (parent dengan sub-mapel)
           $row_no++;
           $p_nama_arab = ''; // nama arab dari parent_meta tidak tersedia — bisa dikosongkan
-          $p_header    = htmlspecialchars($slot['parent_nama']);
+          $p_header    = fmt_nama_mapel($slot['parent_nama']);
           if (!empty($p_nama_arab)) $p_header .= ' <span style="font-family:serif;color:#5b21b6;font-size:.9em"> / ' . htmlspecialchars($p_nama_arab) . '</span>';
           echo '<tr><td style="border:1px solid #000;padding:4px 6px;text-align:center;width:26px">' . $row_no .
                '</td><td style="border:1px solid #000;padding:4px 6px;width:18px"></td>' .
@@ -415,7 +424,7 @@ function render_nilai_table_sem(array $nilai_arr, array $sekolah, string $sectio
             <td style="border:1px solid #000;padding:4px 6px;text-align:center;font-size:8.5pt">
                 <?= htmlspecialchars($cmi['kode_mapel'] ?? '') ?></td>
             <td style="border:1px solid #000;padding:4px 8px;padding-left:18px">
-                <?= htmlspecialchars($cmi['nama_mapel']) ?>
+                <?= fmt_nama_mapel($cmi['nama_mapel']) ?>
                 <?php if (!empty($n['_is_merged'])): ?>
                 <span style="font-size:.7em;color:#0891b2;vertical-align:super"
                     title="Nilai dihitung otomatis dari rata-rata mapel sumber">∑</span>
@@ -712,7 +721,7 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
             </td>
             <td style="border:1px solid #000;padding:4px 6px"></td>
             <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-                <?= htmlspecialchars($row['nama_mapel']) ?>:
+                <?= fmt_nama_mapel($row['nama_mapel']) ?>:
                 <?php if ($na_arab): ?>
                 <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
                 <?php endif; ?>
@@ -735,7 +744,7 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
                 <?= htmlspecialchars($row['sub_label'] ?? '') ?>
             </td>
             <td style="border:1px solid #000;padding:4px 8px">
-                <?= htmlspecialchars($mi['nama_mapel']) ?>
+                <?= fmt_nama_mapel($mi['nama_mapel']) ?>
                 <?php if ($na_arab): ?>
                 <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
                 <?php endif; ?>
@@ -762,7 +771,7 @@ function sem_render_nilai_tabel(array $ordered_rows, string $judul_b,
             </td>
             <td style="border:1px solid #000;padding:4px 6px"></td>
             <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-                <?= htmlspecialchars($mi['nama_mapel']) ?>
+                <?= fmt_nama_mapel($mi['nama_mapel']) ?>
                 <?php if ($na_arab): ?>
                 <span style="font-family:serif;font-style:italic;color:#333"> / <?= htmlspecialchars($na_arab) ?></span>
                 <?php endif; ?>
@@ -888,7 +897,7 @@ if (show_subpage('2a', $show_all, $show_pg)):
                     <?= $row['row_no'] ?></td>
                 <td style="border:1px solid #000;padding:4px 6px"></td>
                 <td style="border:1px solid #000;padding:4px 8px;font-weight:700" colspan="3">
-                    <?= htmlspecialchars($row['nama_mapel']) ?>:</td>
+                    <?= fmt_nama_mapel($row['nama_mapel']) ?>:</td>
             </tr>
             <?php
         elseif ($row['type'] === 'child'):
@@ -904,7 +913,7 @@ if (show_subpage('2a', $show_all, $show_pg)):
                     <?= htmlspecialchars($row['sub_label'] ?? '') ?>
                 </td>
                 <td style="border:1px solid #000;padding:4px 8px">
-                    <?= htmlspecialchars($mi2a['nama_mapel']) ?>
+                    <?= fmt_nama_mapel($mi2a['nama_mapel']) ?>
                     <?php if (!empty($n2a['_is_merged'])): ?><sup
                         style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
                 </td>
@@ -928,7 +937,7 @@ if (show_subpage('2a', $show_all, $show_pg)):
                     <?= $row['row_no'] ?></td>
                 <td style="border:1px solid #000;padding:4px 6px"></td>
                 <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-                    <?= htmlspecialchars($mi2a['nama_mapel']) ?>
+                    <?= fmt_nama_mapel($mi2a['nama_mapel']) ?>
                     <?php if (!empty($n2a['_is_merged'])): ?><sup
                         style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
                 </td>
@@ -1068,7 +1077,7 @@ if ($is_diniyah && show_subpage('2b', $show_all, $show_pg)):
                     <?= $row['row_no'] ?></td>
                 <td style="border:1px solid #000;padding:4px 6px"></td>
                 <td style="border:1px solid #000;padding:4px 8px;font-weight:700" colspan="3">
-                    <?= htmlspecialchars($row['nama_mapel']) ?>:</td>
+                    <?= fmt_nama_mapel($row['nama_mapel']) ?>:</td>
             </tr>
             <?php
         elseif ($row['type'] === 'child'):
@@ -1084,7 +1093,7 @@ if ($is_diniyah && show_subpage('2b', $show_all, $show_pg)):
                     <?= htmlspecialchars($row['sub_label'] ?? '') ?>
                 </td>
                 <td style="border:1px solid #000;padding:4px 8px">
-                    <?= htmlspecialchars($mi2['nama_mapel']) ?>
+                    <?= fmt_nama_mapel($mi2['nama_mapel']) ?>
                     <?php if (!empty($n2['_is_merged'])): ?><sup
                         style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
                 </td>
@@ -1108,7 +1117,7 @@ if ($is_diniyah && show_subpage('2b', $show_all, $show_pg)):
                     <?= $row['row_no'] ?></td>
                 <td style="border:1px solid #000;padding:4px 6px"></td>
                 <td style="border:1px solid #000;padding:4px 8px;font-weight:700">
-                    <?= htmlspecialchars($mi2['nama_mapel']) ?>
+                    <?= fmt_nama_mapel($mi2['nama_mapel']) ?>
                     <?php if (!empty($n2['_is_merged'])): ?><sup
                         style="color:#0891b2;font-size:.7em">∑</sup><?php endif; ?>
                 </td>
