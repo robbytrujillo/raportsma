@@ -66,7 +66,7 @@ http://localhost/raportku23102026
 
 | Username | Password     | Role           |
 | -------- | ------------ | -------------- |
-| admin    | **\*\*\*\*** | Admin          |
+| admin    | ****\*****   | Admin          |
 | kepsek   | **\*\*\*\*** | Kepala Sekolah |
 
 > Ganti password setelah login pertama melalui **Profile**.
