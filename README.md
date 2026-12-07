@@ -40,7 +40,7 @@ define('DB_HOST', 'localhost');
 define('DB_NAME', 'db_raport');
 define('DB_USER', 'root');
 define('DB_PASS', '');
-define('BASE_URL', 'http://localhost/raportku23102026');
+define('BASE_URL', 'http://localhost/raporku');
 ```
 
 ### 6. Buat direktori upload
@@ -57,17 +57,17 @@ uploads/
 ### 7. Buka di browser
 
 ```
-http://localhost/raportku23102026
+http://localhost/raporku
 ```
 
 ---
 
 ## 👤 Akun Default
 
-| Username | Password     | Role           |
-| -------- | ------------ | -------------- |
-| admin    | ****\*****   | Admin          |
-| kepsek   | **\*\*\*\*** | Kepala Sekolah |
+| Username | Password       | Role           |
+| -------- | -------------- | -------------- |
+| admin    | \***\*\*\*\*** | Admin          |
+| kepsek   | **\*\*\*\***   | Kepala Sekolah |
 
 > Ganti password setelah login pertama melalui **Profile**.
 
@@ -76,7 +76,7 @@ http://localhost/raportku23102026
 ## 🏗️ Struktur Direktori
 
 ```
-raportku23102026/
+raporku/
 ├── index.php              Router utama
 ├── config.php             Konfigurasi DB & aplikasi
 ├── db.php                 PDO helper + sekolah_info()
@@ -145,7 +145,7 @@ raportku23102026/
 | Jenis        | Komponen Nilai Akhir                            |
 | ------------ | ----------------------------------------------- |
 | **Bulanan**  | `(Rata-rata NH1+NH2+NH3 × 70%) + (Tugas × 30%)` |
-| **STS**      | Nilai STS saja                                  |
+| **ASTS**     | Nilai ASTS dan Kumulatif                        |
 | **Semester** | Nilai SAS (Sumatif Akhir Semester) saja         |
 
 ### Predikat Default
