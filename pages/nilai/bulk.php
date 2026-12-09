@@ -479,13 +479,14 @@ $ready = $kelas_id && $mapel_id && $ta_id;
             <span class="flex items-center gap-2">
                 <span
                     style="background:#f97316;color:#fff;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700">1</span>
-                Pilih Mata Pelajaran, Kelas &amp; Periode
+                Pilih Kelas, Jenis &amp; Mata Pelajaran
             </span>
         </div>
         <div class="card-body">
             <form method="GET" action="index.php" id="filterForm">
                 <input type="hidden" name="page" value="nilai.bulk">
                 <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+
                     <!-- Tahun Ajaran -->
                     <div class="form-group mb-0">
                         <label class="form-label">Tahun Ajaran</label>
@@ -497,6 +498,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                             <?php endforeach; ?>
                         </select>
                     </div>
+
                     <!-- Kelas -->
                     <div class="form-group mb-0">
                         <label class="form-label">Kelas</label>
@@ -508,6 +510,17 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                             <?php endforeach; ?>
                         </select>
                     </div>
+
+                    <!-- Jenis -->
+                    <div class="form-group mb-0">
+                        <label class="form-label">Jenis</label>
+                        <select name="jenis" class="form-control" onchange="this.form.submit()">
+                            <?php foreach ($jenis_opts as $jk => $jv): ?>
+                            <option value="<?= $jk ?>" <?= $jenis===$jk?'selected':'' ?>><?= $jv ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
                     <!-- Mapel -->
                     <div class="form-group mb-0">
                         <label class="form-label">Mata Pelajaran</label>
@@ -520,16 +533,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                             <?php endforeach; ?>
                         </select>
                     </div>
-                    <!-- Jenis -->
-                    <div class="form-group mb-0">
-                        <label class="form-label">Jenis</label>
-                        <select name="jenis" class="form-control" onchange="this.form.submit()"
-                            style="border-radius: 30px">
-                            <?php foreach ($jenis_opts as $jk => $jv): ?>
-                            <option value="<?= $jk ?>" <?= $jenis===$jk?'selected':'' ?>><?= $jv ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
+
                     <!-- Bulan (kecuali semester) -->
                     <?php if ($jenis !== 'semester'): ?>
                     <div class="form-group mb-0">
@@ -547,6 +551,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                     <?php else: ?>
                     <input type="hidden" name="bulan" value="0">
                     <?php endif; ?>
+
                     <!-- Tombol -->
                     <div class="form-group mb-0 flex items-end">
                         <button type="submit" class="btn btn-primary w-100"
@@ -735,7 +740,8 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     <th style="width:68px">Tugas</th>
                                     <?php elseif ($jenis === 'sts'): ?>
                                     <th style="width:82px">ASTS</th>
-                                    <th style="width:100px;background:#f0f9ff;color:#0369a1;font-weight:700">Kumulatif</th>
+                                    <th style="width:100px;background:#f0f9ff;color:#0369a1;font-weight:700">Kumulatif
+                                    </th>
                                     <?php else: ?>
                                     <th style="width:90px">Nilai SAS</th>
                                     <?php endif; ?>
@@ -844,8 +850,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     </td>
                                     <?php else: ?>
                                     <!-- ASTS: input na_ tersembunyi untuk JS hitungBaris tetap bekerja -->
-                                    <input type="hidden" id="na_<?= $s['id'] ?>"
-                                        value="<?= $nv !== null ? $na : '' ?>">
+                                    <input type="hidden" id="na_<?= $s['id'] ?>" value="<?= $nv !== null ? $na : '' ?>">
                                     <?php endif; ?>
 
                                     <!-- Predikat -->
@@ -1213,17 +1218,24 @@ function hitungBaris(sid, isInit = false) {
  * - ASTS: dari kolom kumulatif (lebih representatif, sesuai dasar predikat)
  */
 function hitungRataKelas() {
-    let sum = 0, count = 0;
+    let sum = 0,
+        count = 0;
     if (JENIS === 'sts') {
         document.querySelectorAll('[name^="kumulatif_"]').forEach(el => {
             if (el.value.trim() === '') return;
             const v = parseFloat(el.value);
-            if (!isNaN(v)) { sum += v; count++; }
+            if (!isNaN(v)) {
+                sum += v;
+                count++;
+            }
         });
     } else {
         document.querySelectorAll('[id^="na_"]').forEach(el => {
             const v = parseFloat(el.value);
-            if (!isNaN(v) && v > 0) { sum += v; count++; }
+            if (!isNaN(v) && v > 0) {
+                sum += v;
+                count++;
+            }
         });
     }
     const rataEl = document.getElementById('rataKelas');
