@@ -1636,17 +1636,28 @@ table.data-table {
   /* Sel Aksi: full width, tombol rata kanan */
   table.data-table tbody td[data-label="Aksi"] {
     grid-template-columns: 1fr;
-  }
-  table.data-table tbody td[data-label="Aksi"]::before {
-    display: none;
-  }
-  table.data-table tbody td[data-label="Aksi"] > div,
-  table.data-table tbody td[data-label="Aksi"] > * {
-    grid-column: 1;
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
     justify-content: flex-end;
+    align-items: center;
+    padding: 8px 0;
+  }
+  table.data-table tbody td[data-label="Aksi"]::before {
+    display: none;
+  }
+  /* wrapper <div> jika dipakai */
+  table.data-table tbody td[data-label="Aksi"] > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  /* tombol langsung dalam <td> — inline-flex, tidak stretch */
+  table.data-table tbody td[data-label="Aksi"] > button {
+    flex: 0 0 auto;
+    width: auto !important;
   }
 
   /* Kolom pesan kosong (colspan) — full width centered */

@@ -468,8 +468,20 @@ $tipe_labels = [
             Hanya lihat
         </div>
         <?php endif; ?>
+        <?php
+        $sudah_diisi_count = count(array_filter($siswa_list, function($s) use ($existing) {
+            $ex = $existing[$s['id']] ?? null;
+            if (!$ex) return false;
+            return ($ex['eskul_wajib']    !== '' && $ex['eskul_wajib']    !== null)
+                || ($ex['eskul_pilihan']  !== '' && $ex['eskul_pilihan']  !== null)
+                || ($ex['eskul_tambahan'] !== '' && $ex['eskul_tambahan'] !== null)
+                || ($ex['nilai_wajib']    !== null)
+                || ($ex['nilai_pilihan']  !== null)
+                || ($ex['nilai_tambahan'] !== null);
+        }));
+        ?>
         <div style="font-size:.78rem;color:#9ca3af">
-            <?= count(array_filter($siswa_list, fn($s)=>isset($existing[$s['id']]))) ?>/<?= count($siswa_list) ?> murid sudah diisi
+            <?= $sudah_diisi_count ?>/<?= count($siswa_list) ?> murid sudah diisi
         </div>
     </div>
 
@@ -543,7 +555,17 @@ $tipe_labels = [
                         <?php endforeach; ?>
                     </div>
 
-                    <?php if ($ex): ?>
+                    <?php
+                    $baris_diisi = $ex && (
+                        ($ex['eskul_wajib']    !== '' && $ex['eskul_wajib']    !== null)
+                        || ($ex['eskul_pilihan']  !== '' && $ex['eskul_pilihan']  !== null)
+                        || ($ex['eskul_tambahan'] !== '' && $ex['eskul_tambahan'] !== null)
+                        || ($ex['nilai_wajib']    !== null)
+                        || ($ex['nilai_pilihan']  !== null)
+                        || ($ex['nilai_tambahan'] !== null)
+                    );
+                    ?>
+                    <?php if ($baris_diisi): ?>
                     <span class="badge badge-green" style="font-size:.65rem">Sudah diisi</span>
                     <?php else: ?>
                     <span class="badge badge-gray" style="font-size:.65rem">Belum diisi</span>

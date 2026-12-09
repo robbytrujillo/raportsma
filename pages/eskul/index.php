@@ -263,12 +263,10 @@ foreach ($stats as $s) $stat_map[$s['tipe']] = $s;
                                 <?= $ek['is_aktif'] ? 'Aktif' : 'Nonaktif' ?>
                             </span>
                         </td>
-                        <!-- Aksi: tombol dalam satu baris, tidak wrap ke bawah -->
-                        <td style="white-space:nowrap;text-align:center">
-                            <!-- <button onclick='editEskul(<?= json_encode($ek) ?>)' class="btn btn-sm btn-secondary"
-                                style="border-radius:30px;padding:3px 10px"> -->
+                        <!-- Aksi: tombol dalam satu baris via shared form -->
+                        <td style="text-align:center;white-space:nowrap">
                             <button onclick='editEskul(<?= json_encode($ek) ?>)' class="btn btn-sm btn-secondary"
-                                style="border-radius:30px;padding:3px 10px;width:auto; display:inline-flex; align-items:center; gap:4px;">
+                                style="border-radius:30px;padding:3px 10px">
                                 <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"
                                     viewBox="0 0 24 24" style="vertical-align:-1px">
                                     <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
@@ -276,37 +274,23 @@ foreach ($stats as $s) $stat_map[$s['tipe']] = $s;
                                 </svg>
                                 Edit
                             </button>
-                            <!-- Toggle aktif/nonaktif -->
-                            <form method="POST" action="/eskul" style="display:inline-block;margin-left:3px"
-                                onsubmit="return confirm('<?= $ek['is_aktif']?'Nonaktifkan':'Aktifkan' ?> \"
-                                <?= e($ek['nama']) ?>\"?')">
-                                <?= csrf_field() ?>
-                                <input type="hidden" name="action" value="toggle_aktif">
-                                <input type="hidden" name="id" value="<?= $ek['id'] ?>">
-                                <button type="submit"
-                                    class="btn btn-sm <?= $ek['is_aktif']?'btn-warning':'btn-success' ?>"
-                                    style="border-radius:30px;padding:3px 10px">
-                                    <?= $ek['is_aktif'] ? 'Nonaktif' : 'Aktifkan' ?>
-                                </button>
-                            </form>
-                            <!-- Hapus -->
-                            <form method="POST" action="/eskul" style="display:inline-block;margin-left:3px"
-                                onsubmit="return confirm('Hapus \" <?= e($ek['nama']) ?>\"? Data yang sudah terikat ke
-                                nilai murid tidak bisa dihapus.')">
-                                <?= csrf_field() ?>
-                                <input type="hidden" name="action" value="delete">
-                                <input type="hidden" name="id" value="<?= $ek['id'] ?>">
-                                <button type="submit" class="btn btn-sm btn-danger"
-                                    style="border-radius:30px;padding:3px 10px">
-                                    <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"
-                                        viewBox="0 0 24 24" style="vertical-align:-1px">
-                                        <polyline points="3 6 5 6 21 6" />
-                                        <path d="M19 6l-1 14H6L5 6" />
-                                        <path d="M10 11v6M14 11v6M9 6V4h6v2" />
-                                    </svg>
-                                    Hapus
-                                </button>
-                            </form>
+                            <button type="button"
+                                class="btn btn-sm <?= $ek['is_aktif']?'btn-warning':'btn-success' ?>"
+                                style="border-radius:30px;padding:3px 10px"
+                                onclick="eskulAction('toggle_aktif',<?= $ek['id'] ?>,'<?= $ek['is_aktif']?'Nonaktifkan':'Aktifkan' ?> &quot;<?= e($ek['nama']) ?>&quot;?')">
+                                <?= $ek['is_aktif'] ? 'Nonaktif' : 'Aktifkan' ?>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-danger"
+                                style="border-radius:30px;padding:3px 10px"
+                                onclick="eskulAction('delete',<?= $ek['id'] ?>,'Hapus &quot;<?= e($ek['nama']) ?>&quot;? Data yang terikat ke nilai murid tidak bisa dihapus.')">
+                                <svg width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.5"
+                                    viewBox="0 0 24 24" style="vertical-align:-1px">
+                                    <polyline points="3 6 5 6 21 6" />
+                                    <path d="M19 6l-1 14H6L5 6" />
+                                    <path d="M10 11v6M14 11v6M9 6V4h6v2" />
+                                </svg>
+                                Hapus
+                            </button>
                         </td>
                     </tr>
                     <?php endforeach; ?>
@@ -315,6 +299,13 @@ foreach ($stats as $s) $stat_map[$s['tipe']] = $s;
         </div>
         <?php endif; ?>
     </div>
+
+<!-- Shared action form — dipakai tombol Toggle & Hapus via JS -->
+<form id="formEskulAction" method="POST" action="/eskul" style="display:none">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" id="eskulActionType">
+    <input type="hidden" name="id"     id="eskulActionId">
+</form>
 
 </div><!-- /page-content -->
 
@@ -410,6 +401,13 @@ function openModalEskul() {
     document.getElementById('eskulAktif').checked = true;
     document.getElementById('eskulDeskripsi').value = '';
     Modal.open('modalEskul');
+}
+
+function eskulAction(action, id, pesan) {
+    if (!confirm(pesan)) return;
+    document.getElementById('eskulActionType').value = action;
+    document.getElementById('eskulActionId').value   = id;
+    document.getElementById('formEskulAction').submit();
 }
 
 function editEskul(data) {

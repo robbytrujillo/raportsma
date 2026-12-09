@@ -874,6 +874,38 @@ $qs_base = '?ta='.$ta_id.'&kelas='.$kelas_id;
 <?php endif; ?>
 </div>
 
+<!-- ══════ MODAL ISI RATA-RATA ══════ -->
+<div id="modalRataKok" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;align-items:center;justify-content:center">
+    <div style="background:#fff;border-radius:16px;padding:28px;width:420px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.2)">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+            <div style="width:36px;height:36px;border-radius:10px;background:#fff7ed;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                <svg width="18" height="18" fill="none" stroke="#f97316" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+            </div>
+            <div>
+                <h3 style="font-size:1rem;font-weight:700;color:#1f2937;margin:0">Isi Rata-rata</h3>
+                <p style="font-size:.8rem;color:#6b7280;margin:2px 0 0">Konfirmasi pengisian otomatis</p>
+            </div>
+        </div>
+        <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:.82rem;color:#9a3412">
+            Akan mengisi <strong id="rataInfoCount">-</strong> secara otomatis dengan nilai rata-rata dari murid yang sudah terisi pada kolom yang sama.<br>
+            <span style="color:#6b7280;font-size:.78rem">Nilai yang sudah terisi tidak akan diubah.</span>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+            <button type="button" onclick="document.getElementById('modalRataKok').style.display='none'"
+                class="btn btn-secondary" style="border-radius:30px">Batal</button>
+            <button type="button" onclick="doIsiRataKok()"
+                class="btn btn-primary" style="border-radius:30px">
+                <svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/>
+                </svg>
+                Ya, Isi Sekarang
+            </button>
+        </div>
+    </div>
+</div>
+
 <!-- ══════ MODAL IMPORT KOMPONEN ══════ -->
 <div id="modalImportKomponen" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center">
     <div style="background:#fff;border-radius:16px;padding:28px;width:460px;max-width:95vw;box-shadow:0 20px 60px rgba(0,0,0,.2)">
@@ -995,6 +1027,42 @@ function hitungKokBaris(sid) {
 }
 
 function isiRataKok() {
+    const fields = ['kewargaan','argumentasi','tanggung_jawab','menulis'];
+    let totals = {}, cnts = {};
+    fields.forEach(f => { totals[f]=0; cnts[f]=0; });
+
+    // Hitung rata-rata dari field yang sudah terisi
+    document.querySelectorAll('.kok-input').forEach(el => {
+        const f = el.name.replace(/_\d+$/,'');
+        if (el.value !== '') { totals[f]+=parseFloat(el.value)||0; cnts[f]++; }
+    });
+
+    // Hitung berapa field kosong yang akan diisi
+    let emptyCount = 0;
+    document.querySelectorAll('.kok-input').forEach(el => {
+        if (el.value !== '') return;
+        const f = el.name.replace(/_\d+$/,'');
+        if (cnts[f] > 0) emptyCount++;
+    });
+
+    // Jika tidak ada yang kosong, beri tahu user
+    if (emptyCount === 0) {
+        const hasData = Object.values(cnts).some(c => c > 0);
+        if (!hasData) {
+            alert('Belum ada nilai yang diisi. Isi sebagian nilai terlebih dahulu, lalu gunakan Isi Rata-rata untuk melengkapi yang kosong.');
+        } else {
+            alert('Semua field nilai sudah terisi. Tidak ada yang perlu dilengkapi dengan rata-rata.');
+        }
+        return;
+    }
+
+    // Tampilkan modal konfirmasi
+    document.getElementById('rataInfoCount').textContent = emptyCount + ' field kosong';
+    document.getElementById('modalRataKok').style.display = 'flex';
+}
+
+function doIsiRataKok() {
+    document.getElementById('modalRataKok').style.display = 'none';
     const fields = ['kewargaan','argumentasi','tanggung_jawab','menulis'];
     let totals = {}, cnts = {};
     fields.forEach(f => { totals[f]=0; cnts[f]=0; });
