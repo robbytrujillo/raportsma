@@ -92,18 +92,25 @@ $is_semester_view = ($jenis === 'semester');
             <div style="display:flex;align-items:center;gap:3px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:30px;padding:3px">
                 <?php
                 $is_diniyah_kelas = stripos($siswa['nama_kelas'] ?? '', 'diniyah') !== false;
-                $sp_tabs = ['all'=>'Semua','1'=>'Afektif','2a'=>'Akademik'];
+                // Key harus string eksplisit — PHP auto-convert '1','3' ke integer jika key numerik
+                $sp_tabs = ['all'=>'Semua','1_'=>'Afektif','2a'=>'Akademik'];
                 if ($is_diniyah_kelas) $sp_tabs['2b'] = 'Diniyah';
-                $sp_tabs['3'] = 'Kegiatan';
+                $sp_tabs['3_'] = 'Kegiatan';
+                // Map tampilan key → nilai sub_page sesungguhnya untuk URL & template
+                $sp_key_map = ['all'=>'all','1_'=>'1','2a'=>'2a','2b'=>'2b','3_'=>'3'];
                 foreach ($sp_tabs as $spk => $spv):
-                    $active = ($sub_page_view === $spk);
+                    $sp_real = $sp_key_map[$spk] ?? $spk;
+                    $active  = ($sub_page_view === $sp_real);
+                    $url = '/raport.view?siswa='.$siswa_uid.'&ta='.$ta_id.'&jenis=semester&bulan='.$bulan.'&sub_page='.$sp_real;
+                    $btn_style = $active
+                        ? 'border:0;outline:0;cursor:pointer;border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:700;white-space:nowrap;background-color:#f97316;color:#fff;'
+                        : 'border:0;outline:0;cursor:pointer;border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:600;white-space:nowrap;background-color:transparent;color:#475569;';
                 ?>
-                <a href="/raport.view?siswa=<?= $siswa_uid ?>&ta=<?= $ta_id ?>&jenis=semester&bulan=<?= $bulan ?>&sub_page=<?= $spk ?>"
-                   style="border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:600;text-decoration:none;
-                          background:<?= $active ? '#f97316' : 'transparent' ?>;
-                          color:<?= $active ? '#fff' : '#475569' ?>;white-space:nowrap">
+                <button type="button"
+                   onclick="location.href='<?= $url ?>'"
+                   style="<?= $btn_style ?>">
                    <?= $spv ?>
-                </a>
+                </button>
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>

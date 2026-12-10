@@ -254,11 +254,18 @@ if ($role === 'siswa') {
     .print-scale-outer {
         overflow: hidden;
         width: 100%;
+        max-width: 100vw;
     }
 
     .print-scale-wrap {
         transform-origin: top left;
         transform: scale(var(--print-preview-scale, 1));
+    }
+
+    /* Pastikan body tidak overflow horizontal di mobile */
+    body {
+        overflow-x: hidden;
+        max-width: 100vw;
     }
 
     /* ── Semester: tiap sub-halaman cetak baru ── */
@@ -406,46 +413,61 @@ if ($role === 'siswa') {
 
         function scalePrintPreview() {
             outer = document.getElementById('printScaleOuter');
+            var wrap = document.getElementById('printScaleWrap');
             page = outer && outer.querySelector('.raport-page');
-            if (!outer || !page) return;
+            if (!outer || !wrap || !page) return;
 
-            // Reset so we measure the true natural size
-            page.style.zoom = '';
-            page.style.transform = '';
-            page.style.transformOrigin = '';
+            // Reset all pages so we measure their true natural size
+            outer.querySelectorAll('.raport-page').forEach(function(p) {
+                p.style.zoom = '';
+                p.style.transform = '';
+                p.style.transformOrigin = '';
+            });
+            wrap.style.transform = '';
+            wrap.style.transformOrigin = '';
             outer.style.height = '';
 
-            var pageW = page.getBoundingClientRect().width;
-            var pageH = page.getBoundingClientRect().height;
-            var availW = outer.getBoundingClientRect().width;
+            // Use window.innerWidth as available width (not outer which may be stretched)
+            var pageW  = page.getBoundingClientRect().width;
+            var availW = Math.min(window.innerWidth, document.documentElement.clientWidth);
 
             if (!pageW || availW <= 0) return;
             if (availW >= pageW) return; // wide enough, no scaling needed
 
             var scale = availW / pageW;
 
-            if ('zoom' in page.style) {
-                page.style.zoom = scale;
+            // Scale the wrap container (affects all pages at once)
+            if ('zoom' in wrap.style) {
+                wrap.style.zoom = scale;
             } else {
-                page.style.transformOrigin = 'top left';
-                page.style.transform = 'scale(' + scale + ')';
-                outer.style.height = Math.ceil(pageH * scale) + 'px';
+                wrap.style.transformOrigin = 'top left';
+                wrap.style.transform = 'scale(' + scale + ')';
+                // Set outer height to collapsed height so page doesn't have blank gap
+                var wrapH = wrap.getBoundingClientRect().height;
+                outer.style.height = Math.ceil(wrapH * scale) + 'px';
             }
         }
 
         // ── Sebelum print: hapus zoom/transform agar browser tidak salah hitung halaman
         function resetForPrint() {
-            var el = document.getElementById('printScaleOuter');
-            var pg = el && el.querySelector('.raport-page');
-            if (!pg) return;
-            pg.style.zoom = '';
-            pg.style.transform = '';
-            pg.style.transformOrigin = '';
-            pg.style.width = '';
-            if (el) {
-                el.style.height = '';
-                el.style.overflow = '';
+            var el   = document.getElementById('printScaleOuter');
+            var wrap = document.getElementById('printScaleWrap');
+            if (!el) return;
+            // Reset wrap
+            if (wrap) {
+                wrap.style.zoom = '';
+                wrap.style.transform = '';
+                wrap.style.transformOrigin = '';
             }
+            // Reset all individual pages
+            el.querySelectorAll('.raport-page').forEach(function(pg) {
+                pg.style.zoom = '';
+                pg.style.transform = '';
+                pg.style.transformOrigin = '';
+                pg.style.width = '';
+            });
+            el.style.height = '';
+            el.style.overflow = '';
         }
 
         // ── Setelah print: kembalikan tampilan mobile

@@ -142,17 +142,54 @@ if ($kelas_id) {
             <input type="hidden" name="siswa_ids[]" value="<?= $s['id'] ?>">
             <?php endforeach; ?>
 
+            <style>
+            @media (max-width: 640px) {
+                .abs-nis-col {
+                    display: none;
+                }
+
+                .abs-name-nis {
+                    font-size: .78rem;
+                }
+
+                .abs-name-nis small {
+                    display: inline;
+                }
+
+                .abs-input {
+                    width: 52px !important;
+                    padding: 4px 2px !important;
+                    font-size: .82rem !important;
+                }
+
+                .abs-th-s,
+                .abs-th-i,
+                .abs-th-a {
+                    width: 60px !important;
+                    font-size: .68rem !important;
+                    padding: 8px 4px !important;
+                }
+
+                .abs-td-num {
+                    padding: 8px 4px !important;
+                }
+
+                .abs-total {
+                    font-size: .82rem;
+                }
+            }
+            </style>
             <div class="table-container" style="overflow-x:auto;-webkit-overflow-scrolling:touch">
                 <table class="data-table tbl-no-stack">
                     <thead>
                         <tr>
-                            <th>#</th>
+                            <th style="width:30px">#</th>
                             <th>Nama Murid</th>
-                            <th>NIS</th>
-                            <th class="text-center" style="width:100px">Sakit</th>
-                            <th class="text-center" style="width:100px">Izin</th>
-                            <th class="text-center" style="width:100px">Alpa</th>
-                            <th class="text-center" style="width:80px">Total</th>
+                            <th class="abs-nis-col">NIS</th>
+                            <th class="text-center abs-th-s" style="width:90px">Sakit</th>
+                            <th class="text-center abs-th-i" style="width:90px">Izin</th>
+                            <th class="text-center abs-th-a" style="width:90px">Alpa</th>
+                            <th class="text-center" style="width:70px">Total</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -160,22 +197,28 @@ if ($kelas_id) {
                         <?php $ab = $absensi_map[$s['id']] ?? ['sakit'=>0,'izin'=>0,'alpa'=>0]; ?>
                         <tr>
                             <td class="text-gray-400 text-xs"><?= $i+1 ?></td>
-                            <td class="font-semibold"><?= e($s['nama_lengkap']) ?></td>
-                            <td class="text-gray-500"><?= e($s['nis']) ?></td>
                             <td>
+                                <div class="font-semibold abs-name-nis"><?= e($s['nama_lengkap']) ?></div>
+                                <div class="text-xs text-gray-400"><?= e($s['nis']) ?></div>
+                            </td>
+                            <td class="text-gray-500 text-sm abs-nis-col"><?= e($s['nis']) ?></td>
+                            <td class="abs-td-num">
                                 <input type="number" name="sakit_<?= $s['id'] ?>" min="0" max="999"
-                                    class="form-control text-center" style="padding:5px" value="<?= $ab['sakit'] ?>">
+                                    class="form-control text-center abs-input abs-row-input" data-sid="<?= $s['id'] ?>"
+                                    style="padding:5px" value="<?= (int)$ab['sakit'] ?>">
                             </td>
-                            <td>
+                            <td class="abs-td-num">
                                 <input type="number" name="izin_<?= $s['id'] ?>" min="0" max="999"
-                                    class="form-control text-center" style="padding:5px" value="<?= $ab['izin'] ?>">
+                                    class="form-control text-center abs-input abs-row-input" data-sid="<?= $s['id'] ?>"
+                                    style="padding:5px" value="<?= (int)$ab['izin'] ?>">
                             </td>
-                            <td>
+                            <td class="abs-td-num">
                                 <input type="number" name="alpa_<?= $s['id'] ?>" min="0" max="999"
-                                    class="form-control text-center" style="padding:5px" value="<?= $ab['alpa'] ?>">
+                                    class="form-control text-center abs-input abs-row-input" data-sid="<?= $s['id'] ?>"
+                                    style="padding:5px" value="<?= (int)$ab['alpa'] ?>">
                             </td>
-                            <td class="text-center font-bold text-orange-600">
-                                <?= ($ab['sakit']+$ab['izin']+$ab['alpa']) ?>
+                            <td class="text-center font-bold text-orange-600 abs-total" id="abs-total-<?= $s['id'] ?>">
+                                <?= ((int)$ab['sakit']+(int)$ab['izin']+(int)$ab['alpa']) ?>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -183,7 +226,7 @@ if ($kelas_id) {
                 </table>
             </div>
             <div class="p-4 border-t border-gray-100">
-                <button type="submit" class="btn btn-primary">
+                <button type="submit" class="btn btn-primary" style="border-radius: 30px">
                     <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"
                         viewBox="0 0 24 24">
                         <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z" />
@@ -194,6 +237,18 @@ if ($kelas_id) {
             </div>
         </form>
     </div>
+    <script>
+    document.querySelectorAll('.abs-row-input').forEach(function(el) {
+        el.addEventListener('input', function() {
+            var sid = this.dataset.sid;
+            var s = parseInt(document.querySelector('[name="sakit_' + sid + '"]').value) || 0;
+            var i = parseInt(document.querySelector('[name="izin_' + sid + '"]').value) || 0;
+            var a = parseInt(document.querySelector('[name="alpa_' + sid + '"]').value) || 0;
+            var totalEl = document.getElementById('abs-total-' + sid);
+            if (totalEl) totalEl.textContent = s + i + a;
+        });
+    });
+    </script>
     <?php elseif ($kelas_id): ?>
     <div class="card">
         <div class="card-body empty-state">
