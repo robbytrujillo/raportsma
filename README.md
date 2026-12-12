@@ -37,7 +37,7 @@ Edit `config.php` sesuai kebutuhan:
 
 ```php
 define('DB_HOST', 'localhost');
-define('DB_NAME', 'db_raport');
+define('DB_NAME', 'raport');
 define('DB_USER', 'root');
 define('DB_PASS', '');
 define('BASE_URL', 'http://localhost/raporku');
@@ -105,6 +105,7 @@ raporku/
 │   ├── mapel/             Mata pelajaran + sub-mapel + import/export xlsx (admin)
 │   ├── penugasan/         Assign guru → mapel → kelas (admin)
 │   ├── siswa/             Data siswa + import/export xlsx (admin)
+│   ├── kokurikuler/       Data kokurikuler + import/export xlsx (walas)
 │   ├── nilai/
 │   │   ├── index.php      Daftar nilai (filter, export csv)
 │   │   ├── form.php       Input / edit nilai per siswa
