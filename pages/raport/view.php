@@ -75,28 +75,48 @@ $mm2px = 3.7795;
 $pw_px = round(210 * $mm2px);
 
 // Sub-halaman semester yang dipilih (default: semua)
-$sub_page_view = $_GET['sub_page'] ?? 'all';
+$sub_page_view    = $_GET['sub_page'] ?? 'all';
 $is_semester_view = ($jenis === 'semester');
+$is_term_view     = ($jenis === 'term');
+$term_num_v       = max(1, min(4, (int)$bulan));
+$term_labels_v    = [1=>'Term 1',2=>'Term 2',3=>'Term 3',4=>'Term 4'];
 ?>
 
 <div class="page-content">
     <!-- Header preview -->
     <div class="preview-raport-header">
         <div class="preview-title">
-            <h1>Preview Rapor<?= $is_semester_view ? ' Semester' : '' ?></h1>
+            <h1>Preview Rapor<?= $is_term_view ? ' Term ' . $term_num_v : ($is_semester_view ? ' Semester' : '') ?></h1>
             <p><?= e($siswa['nama_lengkap']) ?> &mdash; <?= e($ta['nama'] ?? '') ?></p>
         </div>
         <div class="preview-actions">
-            <?php if ($is_semester_view): ?>
-            <!-- Sub-halaman selector -->
+            <?php if ($is_term_view): ?>
+            <!-- Sub-halaman Term -->
+            <div style="display:flex;align-items:center;gap:3px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:30px;padding:3px">
+                <?php
+                $sp_term_tabs = ['all'=>'All','1_'=>'Subjects','2_'=>'Conduct','3_'=>'Closing'];
+                $sp_term_map  = ['all'=>'all','1_'=>'1','2_'=>'2','3_'=>'3'];
+                foreach ($sp_term_tabs as $spk => $spv):
+                    $sp_real = $sp_term_map[$spk];
+                    $active  = ($sub_page_view === $sp_real);
+                    $url = '/raport.view?siswa='.$siswa_uid.'&ta='.$ta_id.'&jenis=term&bulan='.$bulan.'&sub_page='.$sp_real;
+                    $btn_style = $active
+                        ? 'border:0;outline:0;cursor:pointer;border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:700;white-space:nowrap;background-color:#1f3864;color:#fff;'
+                        : 'border:0;outline:0;cursor:pointer;border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:600;white-space:nowrap;background-color:transparent;color:#475569;';
+                ?>
+                <button type="button" onclick="location.href='<?= $url ?>'" style="<?= $btn_style ?>">
+                    <?= $spv ?>
+                </button>
+                <?php endforeach; ?>
+            </div>
+            <?php elseif ($is_semester_view): ?>
+            <!-- Sub-halaman Semester -->
             <div style="display:flex;align-items:center;gap:3px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:30px;padding:3px">
                 <?php
                 $is_diniyah_kelas = stripos($siswa['nama_kelas'] ?? '', 'diniyah') !== false;
-                // Key harus string eksplisit — PHP auto-convert '1','3' ke integer jika key numerik
                 $sp_tabs = ['all'=>'Semua','1_'=>'Afektif','2a'=>'Akademik'];
                 if ($is_diniyah_kelas) $sp_tabs['2b'] = 'Diniyah';
                 $sp_tabs['3_'] = 'Kegiatan';
-                // Map tampilan key → nilai sub_page sesungguhnya untuk URL & template
                 $sp_key_map = ['all'=>'all','1_'=>'1','2a'=>'2a','2b'=>'2b','3_'=>'3'];
                 foreach ($sp_tabs as $spk => $spv):
                     $sp_real = $sp_key_map[$spk] ?? $spk;
@@ -106,23 +126,27 @@ $is_semester_view = ($jenis === 'semester');
                         ? 'border:0;outline:0;cursor:pointer;border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:700;white-space:nowrap;background-color:#f97316;color:#fff;'
                         : 'border:0;outline:0;cursor:pointer;border-radius:30px;padding:4px 11px;font-size:.8rem;font-weight:600;white-space:nowrap;background-color:transparent;color:#475569;';
                 ?>
-                <button type="button"
-                   onclick="location.href='<?= $url ?>'"
-                   style="<?= $btn_style ?>">
-                   <?= $spv ?>
+                <button type="button" onclick="location.href='<?= $url ?>'" style="<?= $btn_style ?>">
+                    <?= $spv ?>
                 </button>
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
             <a href="javascript:history.back()" class="btn btn-secondary" style="border-radius:30px">&larr; Kembali</a>
-            <a href="/raport.print?siswa=<?= $siswa_uid ?>&ta=<?= $ta_id ?>&jenis=<?= urlencode($jenis) ?>&bulan=<?= $bulan ?><?= $is_semester_view && $sub_page_view !== 'all' ? '&sub_page='.urlencode($sub_page_view) : '' ?>"
+            <a href="/raport.print?siswa=<?= $siswa_uid ?>&ta=<?= $ta_id ?>&jenis=<?= urlencode($jenis) ?>&bulan=<?= $bulan ?><?= ($is_semester_view || $is_term_view) && $sub_page_view !== 'all' ? '&sub_page='.urlencode($sub_page_view) : '' ?>"
                target="_blank" class="btn btn-primary" style="border-radius:30px">
                 <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <polyline points="6 9 6 2 18 2 18 9"/>
                     <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/>
                     <rect x="6" y="14" width="12" height="8"/>
                 </svg>
-                <?= $is_semester_view ? 'Cetak' . ($sub_page_view !== 'all' ? ' Halaman Ini' : ' Semua') : 'Cetak / PDF' ?>
+                <?php if ($is_term_view): ?>
+                    <?= $sub_page_view !== 'all' ? 'Print This Page' : 'Print All' ?>
+                <?php elseif ($is_semester_view): ?>
+                    <?= 'Cetak' . ($sub_page_view !== 'all' ? ' Halaman Ini' : ' Semua') ?>
+                <?php else: ?>
+                    Cetak / PDF
+                <?php endif; ?>
             </a>
         </div>
     </div>
@@ -182,7 +206,9 @@ $is_semester_view = ($jenis === 'semester');
             .preview-raport-header .preview-actions > a:not(:first-child) { flex: 1; justify-content: center; }
           }
         </style>
-        <?php if ($is_semester_view): ?>
+        <?php if ($is_term_view): ?>
+        <?php include __DIR__ . '/raport_template_term.php'; ?>
+        <?php elseif ($is_semester_view): ?>
         <?php include __DIR__ . '/raport_template_semester.php'; ?>
         <?php else: ?>
         <?php include __DIR__ . '/raport_template.php'; ?>

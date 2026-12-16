@@ -27,7 +27,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggl
     }
     $p_kelas = (int)($_POST['kelas_id'] ?? 0);
     $p_ta    = (int)($_POST['ta_id'] ?? 0);
-    $p_jenis = in_array($_POST['jenis'] ?? '', ['bulanan','sts','semester']) ? $_POST['jenis'] : '';
+    $p_jenis = in_array($_POST['jenis'] ?? '', ['bulanan','sts','semester','term']) ? $_POST['jenis'] : '';
     $p_bulan = (int)($_POST['bulan'] ?? 0) ?: null;
     $p_pub   = (int)($_POST['is_published'] ?? 0); // 1 atau 0
 
@@ -166,9 +166,11 @@ if ($role === 'siswa') {
         <?php foreach ($raport_list as $r): ?>
         <?php
           $rj = $r['jenis_raport'];
-          $rjBadge = $rj==='bulanan' ? 'badge-blue' : ($rj==='sts' ? 'badge-purple' : 'badge-orange');
-          $rjLabel = $rj==='bulanan' ? 'Bulanan' : ($rj==='sts' ? 'ASTS' : 'Semester');
-          $bulan_nama = (in_array($rj,['bulanan','sts']) && $r['bulan']) ? (BULAN_ID[(int)$r['bulan']] ?? '') : '';
+          $rjBadge = $rj==='bulanan' ? 'badge-blue' : ($rj==='sts' ? 'badge-purple' : ($rj==='term' ? 'badge-green' : 'badge-orange'));
+          $rjLabel = $rj==='bulanan' ? 'Bulanan' : ($rj==='sts' ? 'ASTS' : ($rj==='term' ? 'Term' : 'Semester'));
+          $bulan_nama = '';
+          if (in_array($rj,['bulanan','sts']) && $r['bulan']) $bulan_nama = BULAN_ID[(int)$r['bulan']] ?? '';
+          elseif ($rj==='term' && $r['bulan']) $bulan_nama = 'Term ' . (int)$r['bulan'];
           $avg = (float)($r['avg_nilai'] ?? 0);
           $pred_avg = $avg > 0 ? get_predikat($avg) : '-';
           $pred_color = $pred_avg==='A' ? 'text-green-600' : ($pred_avg==='B' ? 'text-blue-600' : ($pred_avg==='C' ? 'text-yellow-600' : 'text-red-500'));
@@ -178,7 +180,7 @@ if ($role === 'siswa') {
           if ($siswa_data && $avg > 0) {
               $rp_bulan_cond  = '';
               $rp_bulan_param = [];
-              if (in_array($rj, ['bulanan','sts']) && $r['bulan']) {
+              if (in_array($rj, ['bulanan','sts','term']) && $r['bulan']) {
                   $rp_bulan_cond  = 'AND n.bulan = :rp_bulan';
                   $rp_bulan_param = [':rp_bulan' => (int)$r['bulan']];
               }
@@ -316,7 +318,7 @@ $siswa_raport = [];
 if ($kelas_id) {
     $bulan_cond  = '';
     $rank_params = [':kid'=>$kelas_id, ':kid2'=>$kelas_id, ':ta'=>$ta_id, ':jenis'=>$jenis];
-    if (in_array($jenis, ['bulanan','sts']) && $bulan) {
+    if (in_array($jenis, ['bulanan','sts','term']) && $bulan) {
         $bulan_cond = 'AND n.bulan = :bulan';
         $rank_params[':bulan'] = $bulan;
     }
@@ -370,7 +372,7 @@ if ($kelas_id && !empty($siswa_raport)) {
 // Status publikasi raport saat ini (untuk kelas+ta+jenis+bulan yang dipilih)
 $pub_status = null;
 if ($kelas_id && $ta_id && $jenis) {
-    $pub_bulan = (in_array($jenis,['bulanan','sts']) && $bulan) ? $bulan : null;
+    $pub_bulan = (in_array($jenis,['bulanan','sts','term']) && $bulan) ? $bulan : null;
     $pub_status = db_row(
         'SELECT * FROM raport_publikasi WHERE kelas_id=:k AND tahun_ajaran_id=:t AND jenis_raport=:j AND (bulan=:b OR (bulan IS NULL AND :b2 IS NULL))',
         [':k'=>$kelas_id,':t'=>$ta_id,':j'=>$jenis,':b'=>$pub_bulan,':b2'=>$pub_bulan]
@@ -393,9 +395,11 @@ if ($kelas_id) {
 }
 
 // Label periode untuk subtitle Bell Curve
-$_bc_jenis_map  = ['bulanan'=>'Bulanan','sts'=>'ASTS','semester'=>'Semester'];
+$_bc_jenis_map  = ['bulanan'=>'Bulanan','sts'=>'ASTS','semester'=>'Semester','term'=>'Term'];
 $_bc_jenis_lbl  = $_bc_jenis_map[$jenis] ?? ucfirst($jenis);
-$_bc_bulan_lbl  = (in_array($jenis, ['bulanan','sts']) && $bulan) ? (BULAN_ID[$bulan] ?? '') : '';
+$_bc_bulan_lbl  = (in_array($jenis, ['bulanan','sts','term']) && $bulan)
+    ? (in_array($jenis,['bulanan','sts']) ? (BULAN_ID[$bulan] ?? '') : 'Term '.$bulan)
+    : '';
 $_bc_ta_nama    = '';
 foreach ($ta_list as $_t) {
     if ((int)$_t['id'] === $ta_id) {
@@ -413,7 +417,7 @@ if ($kelas_id && !empty($siswa_raport)) {
     // 1. Ambil mapel yang ada nilainya di kelas+periode ini
     $bc_bulan_cond = '';
     $bc_params     = [':kid'=>$kelas_id, ':ta'=>$ta_id, ':jenis'=>$jenis];
-    if (in_array($jenis, ['bulanan','sts']) && $bulan) {
+    if (in_array($jenis, ['bulanan','sts','term']) && $bulan) {
         $bc_bulan_cond = 'AND n.bulan = :bulan';
         $bc_params[':bulan'] = $bulan;
     }
@@ -532,10 +536,10 @@ $bc_siswa_data = $bc_data['siswa'];
                 <div>
                     <label class="form-label">Jenis Rapor</label>
                     <select name="jenis" class="form-control" onchange="this.form.submit()">
-                        <option value="bulanan" <?= $jenis==='bulanan' ?'selected':'' ?>>Bulanan</option>
-                        <option value="sts" <?= $jenis==='sts'     ?'selected':'' ?>>ASTS &mdash; Tengah Semester
-                        </option>
-                        <option value="semester" <?= $jenis==='semester'?'selected':'' ?>>Semester (SAS)</option>
+                        <option value="bulanan"  <?= $jenis==='bulanan'  ?'selected':'' ?>>Bulanan</option>
+                        <option value="sts"      <?= $jenis==='sts'      ?'selected':'' ?>>ASTS &mdash; Tengah Semester</option>
+                        <option value="semester" <?= $jenis==='semester' ?'selected':'' ?>>Semester (SAS)</option>
+                        <option value="term"     <?= $jenis==='term'     ?'selected':'' ?>>Term (Global Class)</option>
                     </select>
                 </div>
                 <?php if (in_array($jenis, ['bulanan','sts'])): ?>
@@ -548,6 +552,25 @@ $bc_siswa_data = $bc_data['siswa'];
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <?php elseif ($jenis === 'term'): ?>
+                <?php
+                // Term 1 & 2 → semester ganjil (1), Term 3 & 4 → semester genap (2)
+                $ta_sel_row = null;
+                foreach ($ta_list as $_ta_r) { if ((int)$_ta_r['id'] === $ta_id) { $ta_sel_row = $_ta_r; break; } }
+                $ta_sem_sel = (int)($ta_sel_row['semester'] ?? 1);
+                $term_opts = $ta_sem_sel === 1
+                    ? [1 => 'Term 1 (July – September)', 2 => 'Term 2 (October – December)']
+                    : [3 => 'Term 3 (January – March)',  4 => 'Term 4 (April – June)'];
+                ?>
+                <div>
+                    <label class="form-label">Term</label>
+                    <select name="bulan" class="form-control">
+                        <option value="">&mdash; Pilih Term &mdash;</option>
+                        <?php foreach ($term_opts as $tk => $tv): ?>
+                        <option value="<?= $tk ?>" <?= $tk==$bulan?'selected':'' ?>><?= $tv ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
                 <?php endif; ?>
                 <div class="flex items-end">
                     <button type="submit" class="btn btn-primary w-100" style="border-radius:30px">Tampilkan</button>
@@ -557,8 +580,8 @@ $bc_siswa_data = $bc_data['siswa'];
     </form>
 
     <?php
-    // Validasi: jenis bulanan/sts wajib pilih bulan sebelum tabel ditampilkan
-    $butuh_bulan   = in_array($jenis, ['bulanan','sts']);
+    // Validasi: jenis bulanan/sts/term wajib pilih bulan/term sebelum tabel ditampilkan
+    $butuh_bulan   = in_array($jenis, ['bulanan','sts','term']);
     $bulan_belum   = $butuh_bulan && !$bulan;
     ?>
     <?php if ($kelas_id && $bulan_belum): ?>
@@ -567,8 +590,13 @@ $bc_siswa_data = $bc_data['siswa'];
             <svg width="40" height="40" fill="none" stroke="#f97316" stroke-width="1.5" viewBox="0 0 24 24" style="margin:0 auto 12px">
                 <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
             </svg>
-            <p style="font-weight:700;color:#ea580c;font-size:.95rem;margin:0 0 6px">Pilih bulan terlebih dahulu</p>
-            <p style="color:#57606a;font-size:.85rem;margin:0">Jenis rapor <strong><?= $jenis === 'bulanan' ? 'Bulanan' : 'ASTS' ?></strong> memerlukan bulan. Pilih bulan di filter atas lalu klik <strong>Tampilkan</strong>.</p>
+            <p style="font-weight:700;color:#ea580c;font-size:.95rem;margin:0 0 6px">
+                <?= $jenis === 'term' ? 'Pilih Term terlebih dahulu' : 'Pilih bulan terlebih dahulu' ?>
+            </p>
+            <p style="color:#57606a;font-size:.85rem;margin:0">
+                Jenis rapor <strong><?= $jenis === 'bulanan' ? 'Bulanan' : ($jenis === 'sts' ? 'ASTS' : 'Term') ?></strong>
+                memerlukan <?= $jenis === 'term' ? 'term' : 'bulan' ?>. Pilih di filter atas lalu klik <strong>Tampilkan</strong>.
+            </p>
         </div>
     </div>
     <?php elseif ($kelas_id && !empty($siswa_raport)): ?>

@@ -50,6 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     $p_mapel = (int)$_POST['mapel_id'];
     $p_jenis = $_POST['jenis_raport'] ?? 'bulanan';
     $p_bulan = ($p_jenis !== 'semester') ? ((int)$_POST['bulan'] ?: null) : null;
+    // Untuk jenis term, bulan = nomor term (1-4)
+    if ($p_jenis === 'term' && $p_bulan && ($p_bulan < 1 || $p_bulan > 4)) $p_bulan = null;
 
     // ── VALIDASI OTORISASI: pastikan guru ini ditugaskan di mapel+kelas tersebut ──
     if (!in_array($role, ['admin', 'super_admin'])) {
@@ -292,6 +294,7 @@ if (in_array($role, ['admin','super_admin','kepala_sekolah'])) {
 //   jenis = bulanan/sts → tampilkan HANYA mapel is_semester=0 (reguler)
 $mapel_list = [];
 if ($kelas_id) {
+    // term: tampilkan semua mapel (is_semester=0 reguler — guru input per mapel per term)
     $ism_filter = ($jenis === 'semester') ? ' AND m.is_semester = 1' : ' AND m.is_semester = 0';
 
     if (in_array($role, ['admin','super_admin'])) {
@@ -427,7 +430,14 @@ $jenis_opts = [
     'bulanan'  => 'Bulanan (NH + Tugas)',
     'sts'      => 'ASTS / Asesmen Sumatif Tengah Semester',
     'semester' => 'Semester / SAS',
+    'term'     => 'Term — Global Class (per 3 bulan)',
 ];
+// Term options depend on selected TA semester
+$ta_sem_bulk = 1;
+foreach ($ta_list as $_ta_r) { if ((int)$_ta_r['id'] === $ta_id) { $ta_sem_bulk = (int)$_ta_r['semester']; break; } }
+$term_bulan_opts = $ta_sem_bulk === 1
+    ? [1 => 'Term 1 (July – September)', 2 => 'Term 2 (October – December)']
+    : [3 => 'Term 3 (January – March)',  4 => 'Term 4 (April – June)'];
 $ready = $kelas_id && $mapel_id && $ta_id;
 ?>
 
@@ -534,8 +544,19 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                         </select>
                     </div>
 
-                    <!-- Bulan (kecuali semester) -->
-                    <?php if ($jenis !== 'semester'): ?>
+                    <!-- Bulan / Term (kecuali semester) -->
+                    <?php if ($jenis === 'term'): ?>
+                    <div class="form-group mb-0">
+                        <label class="form-label">Term <span class="text-red-500">*</span></label>
+                        <select name="bulan" id="selectBulan" class="form-control" onchange="this.form.submit()"
+                            style="<?= (!$bulan && $kelas_id && $mapel_id) ? 'border-color:#ef4444;background:#fef2f2' : '' ?>">
+                            <option value="">-- Pilih Term --</option>
+                            <?php foreach ($term_bulan_opts as $tk => $tv): ?>
+                            <option value="<?= $tk ?>" <?= $tk==$bulan?'selected':'' ?>><?= $tv ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php elseif ($jenis !== 'semester'): ?>
                     <div class="form-group mb-0">
                         <label class="form-label">
                             Bulan <span class="text-red-500">*</span>

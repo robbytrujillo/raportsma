@@ -94,6 +94,9 @@ $routes = [
     // Kokurikuler
     'kokurikuler.bulk'    => 'pages/kokurikuler/bulk.php',
 
+    // Rapor Term input (Global class — wasathiyah, conduct, comments)
+    'raport.term_input'   => 'pages/raport/raport_term_input.php',
+
     // Ekstrakurikuler
     'ekstrakurikuler.bulk'=> 'pages/ekstrakurikuler/bulk.php',
     'eskul'               => 'pages/eskul/index.php',

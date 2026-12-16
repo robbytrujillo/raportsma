@@ -423,6 +423,91 @@ function run_auto_migrations(): void {
         }
     } catch (\Throwable $e) { error_log('Migration v21 kelompok enum: '.$e->getMessage()); }
 
+    // v22: Rapor Term — tambah nilai 'term' ke ENUM jenis_raport di tabel nilai
+    try {
+        $col_jr_nilai = $pdo->query("SHOW COLUMNS FROM nilai LIKE 'jenis_raport'")->fetch();
+        if ($col_jr_nilai && strpos($col_jr_nilai['Type'], "'term'") === false) {
+            $pdo->exec("ALTER TABLE nilai MODIFY COLUMN jenis_raport
+                ENUM('bulanan','sts','semester','term') NOT NULL DEFAULT 'bulanan'");
+        }
+    } catch (\Throwable $e) { error_log('Migration v22 nilai jenis_raport term: '.$e->getMessage()); }
+
+    // v22: tambah nilai 'term' ke ENUM raport_publikasi jika belum ada
+    try {
+        $col_pub = $pdo->query("SHOW COLUMNS FROM raport_publikasi LIKE 'jenis_raport'")->fetch();
+        if ($col_pub && strpos($col_pub['Type'], "'term'") === false) {
+            $pdo->exec("ALTER TABLE raport_publikasi MODIFY COLUMN jenis_raport
+                ENUM('bulanan','sts','semester','term') NOT NULL");
+        }
+    } catch (\Throwable $e) { error_log('Migration v22 pub jenis_raport term: '.$e->getMessage()); }
+
+    // v22: tambah nilai 'term' ke ENUM nilai_deskripsi jika belum ada
+    try {
+        $col_nd = $pdo->query("SHOW COLUMNS FROM nilai_deskripsi LIKE 'jenis_raport'")->fetch();
+        if ($col_nd && strpos($col_nd['Type'], "'term'") === false) {
+            $pdo->exec("ALTER TABLE nilai_deskripsi MODIFY COLUMN jenis_raport
+                ENUM('bulanan','sts','semester','term') NOT NULL DEFAULT 'bulanan'");
+        }
+    } catch (\Throwable $e) { error_log('Migration v22 nilai_deskripsi term: '.$e->getMessage()); }
+
+    // v22: tambah nilai 'term' ke ENUM nilai_kolom_aktif jika belum ada
+    try {
+        $col_nka = $pdo->query("SHOW COLUMNS FROM nilai_kolom_aktif LIKE 'jenis_raport'")->fetch();
+        if ($col_nka && strpos($col_nka['Type'], "'term'") === false) {
+            $pdo->exec("ALTER TABLE nilai_kolom_aktif MODIFY COLUMN jenis_raport
+                ENUM('bulanan','sts','semester','term') NOT NULL DEFAULT 'bulanan'");
+        }
+    } catch (\Throwable $e) { error_log('Migration v22 nilai_kolom_aktif term: '.$e->getMessage()); }
+
+    // v22: perluas ENUM kelompok di mapel untuk mencakup 'Diniyah', 'National', 'Pearson' (Term report)
+    try {
+        $col_kg2 = $pdo->query("SHOW COLUMNS FROM mapel LIKE 'kelompok'")->fetch();
+        if ($col_kg2 && strpos($col_kg2['Type'], "'Diniyah'") === false) {
+            $pdo->exec("ALTER TABLE mapel MODIFY COLUMN kelompok
+                ENUM('A','A (Wajib)','B','C','C Pilihan','D','Muatan Lokal','Diniyah','National','Pearson')
+                DEFAULT 'A' COMMENT 'Kelompok mapel'");
+        }
+    } catch (\Throwable $e) { error_log('Migration v22 kelompok Diniyah/Pearson: '.$e->getMessage()); }
+
+    // v22: tabel raport_term — data pendukung term report (wasathiyah, conduct, comments)
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS raport_term (
+            id                  INT AUTO_INCREMENT PRIMARY KEY,
+            siswa_user_id       INT NOT NULL,
+            kelas_id            INT NOT NULL,
+            tahun_ajaran_id     INT NOT NULL,
+            term                TINYINT NOT NULL DEFAULT 1,
+            w_tawazuth          TINYINT(1) DEFAULT NULL,
+            w_tawazun           TINYINT(1) DEFAULT NULL,
+            w_itidal            TINYINT(1) DEFAULT NULL,
+            w_tasamuh           TINYINT(1) DEFAULT NULL,
+            w_musawah           TINYINT(1) DEFAULT NULL,
+            w_syura             TINYINT(1) DEFAULT NULL,
+            w_ishlah            TINYINT(1) DEFAULT NULL,
+            w_aulawiyah         TINYINT(1) DEFAULT NULL,
+            w_tathawwur         TINYINT(1) DEFAULT NULL,
+            w_tahadhdur         TINYINT(1) DEFAULT NULL,
+            pc_academic_effort  TINYINT DEFAULT NULL,
+            pc_participation    TINYINT DEFAULT NULL,
+            pc_respect          TINYINT DEFAULT NULL,
+            pc_cleanliness      TINYINT DEFAULT NULL,
+            pc_social_skill     TINYINT DEFAULT NULL,
+            att_days_absent     INT DEFAULT 0,
+            att_days_present    INT DEFAULT 0,
+            att_total_days      INT DEFAULT 0,
+            catatan_wali        TEXT DEFAULT NULL,
+            catatan_boarding    TEXT DEFAULT NULL,
+            updated_by          INT DEFAULT NULL,
+            updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            created_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uk_rt (siswa_user_id, kelas_id, tahun_ajaran_id, term),
+            FOREIGN KEY (siswa_user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (kelas_id) REFERENCES kelas(id) ON DELETE CASCADE,
+            FOREIGN KEY (tahun_ajaran_id) REFERENCES tahun_ajaran(id) ON DELETE CASCADE,
+            FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    } catch (\Throwable $e) { error_log('Migration v22 raport_term: '.$e->getMessage()); }
+
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();
     if ($cnt === 0) {

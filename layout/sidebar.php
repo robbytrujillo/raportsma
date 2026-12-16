@@ -160,6 +160,14 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       <span class="sidebar-nav-label">Input Kokurikuler</span>
       <span class="sidebar-tooltip">Input Kokurikuler</span>
     </a>
+    <a href="/raport.term_input" data-page="raport.term_input">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <path d="M3 9h18M3 15h18M12 3v18"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Rapor Term</span>
+      <span class="sidebar-tooltip">Input Rapor Term</span>
+    </a>
     <a href="/ekstrakurikuler.bulk" data-page="ekstrakurikuler.bulk">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
         <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
@@ -212,6 +220,14 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       </svg>
       <span class="sidebar-nav-label">Input Kokurikuler</span>
       <span class="sidebar-tooltip">Input Kokurikuler</span>
+    </a>
+    <a href="/raport.term_input" data-page="raport.term_input">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <path d="M3 9h18M3 15h18M12 3v18"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Rapor Term</span>
+      <span class="sidebar-tooltip">Input Rapor Term</span>
     </a>
     <a href="/ekstrakurikuler.bulk" data-page="ekstrakurikuler.bulk">
       <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

@@ -47,8 +47,8 @@ $siswa['wali_kelas_id'] = $kelas['wali_kelas_id'] ?? null;
 // Nilai berdasarkan jenis raport
 $nilai_params = [':uid'=>$siswa_uid, ':ta'=>$ta_id, ':jenis'=>$jenis];
 $bulan_cond   = '';
-// Untuk jenis bulanan DAN sts, filter berdasarkan bulan jika disediakan
-if (in_array($jenis, ['bulanan','sts']) && $bulan) {
+// Untuk jenis bulanan, sts, DAN term, filter berdasarkan bulan/term jika disediakan
+if (in_array($jenis, ['bulanan','sts','term']) && $bulan) {
     $bulan_cond = 'AND n.bulan = :bulan';
     $nilai_params[':bulan'] = $bulan;
 }
@@ -83,7 +83,7 @@ $penugasan_mapel = db_query(
 $mapel_id_terisi = array_flip(array_column($nilai_list, 'mapel_id'));
 
 // Tambahkan baris kosong (nilai 0) untuk mapel yang belum diisi
-$bulan_default = (in_array($jenis, ['bulanan','sts']) && $bulan) ? $bulan : null;
+$bulan_default = (in_array($jenis, ['bulanan','sts','term']) && $bulan) ? $bulan : null;
 foreach ($penugasan_mapel as $pm) {
     if (isset($mapel_id_terisi[$pm['mapel_id']])) continue; // sudah ada nilainya
     $nilai_list[] = [
@@ -230,6 +230,18 @@ $data_eskul             = null;
 // Pisahkan nilai_list ke kelompok global (non-diniyah) dan diniyah (is_semester=1)
 $nilai_list_global  = [];
 $nilai_list_diniyah = [];
+
+// ── Data tambahan untuk jenis term ─────────────────────────────────────────
+$data_raport_term = null;
+if ($jenis === 'term' && $bulan) {
+    $data_raport_term = db_row(
+        'SELECT * FROM raport_term
+         WHERE siswa_user_id = :uid AND kelas_id = :kid AND tahun_ajaran_id = :ta AND term = :term',
+        [':uid' => $siswa_uid, ':kid' => $siswa['kelas_id'], ':ta' => $ta_id, ':term' => (int)$bulan]
+    );
+    // Jika bulan diisi untuk term, filter nilai_list berdasarkan bulan juga
+    // (sudah dilakukan di query nilai_list dengan $bulan_cond di atas untuk jenis term)
+}
 
 if ($jenis === 'semester') {
     // Kokurikuler komponen nilai (kewargaan, argumentasi, tanggung_jawab, menulis)

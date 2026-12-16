@@ -52,7 +52,7 @@ if ($role === 'kepala_sekolah') {
 
 // Gate: siswa hanya bisa cetak jika raport sudah dipublikasi
 if ($role === 'siswa') {
-    $pub_bulan_p = (in_array($jenis,['bulanan','sts']) && $bulan) ? $bulan : null;
+    $pub_bulan_p = (in_array($jenis,['bulanan','sts','term']) && $bulan) ? $bulan : null;
     $pub_chk = db_row(
         'SELECT is_published FROM raport_publikasi
          WHERE kelas_id=:k AND tahun_ajaran_id=:t AND jenis_raport=:j
@@ -308,7 +308,21 @@ if ($role === 'siswa') {
         </div>
         <div class="print-toolbar-actions">
 
-            <?php if ($jenis === 'semester'):
+            <?php if ($jenis === 'term'):
+                $sub_page_now = $_GET['sub_page'] ?? 'all';
+            ?>
+            <!-- Sub-halaman term (Global class) -->
+            <div style="display:flex;align-items:center;gap:3px;background:rgba(0,0,0,.15);border-radius:20px;padding:3px;flex-shrink:0">
+                <button onclick="setSubPage('all')" class="<?= $sub_page_now==='all' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="All pages">All</button>
+                <button onclick="setSubPage('1')" class="<?= $sub_page_now==='1' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Page 1 — Subjects & Wasathiyah">Subjects</button>
+                <button onclick="setSubPage('2')" class="<?= $sub_page_now==='2' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Page 2 — Conduct & Descriptions">Conduct</button>
+                <button onclick="setSubPage('3')" class="<?= $sub_page_now==='3' ? 'btn-paper-active' : '' ?>"
+                    style="border-radius:20px;padding:4px 10px;border:none" title="Page 3 — Comments & Signatures">Closing</button>
+            </div>
+            <?php elseif ($jenis === 'semester'):
                 $sub_page_now     = $_GET['sub_page'] ?? 'all';
                 $is_diniyah_print = stripos($siswa['nama_kelas'] ?? '', 'diniyah') !== false;
             ?>
@@ -399,7 +413,9 @@ if ($role === 'siswa') {
     <!-- Konten Rapor — scale-to-fit wrapper for mobile preview -->
     <div class="print-scale-outer" id="printScaleOuter">
         <div class="print-scale-wrap" id="printScaleWrap">
-            <?php if ($jenis === 'semester'): ?>
+            <?php if ($jenis === 'term'): ?>
+            <?php include __DIR__ . '/raport_template_term.php'; ?>
+            <?php elseif ($jenis === 'semester'): ?>
             <?php include __DIR__ . '/raport_template_semester.php'; ?>
             <?php else: ?>
             <?php include __DIR__ . '/raport_template.php'; ?>
