@@ -503,15 +503,25 @@ if (show_subpage('2', $show_all, $show_pg)):
     <!-- ── PERFORMANCE AND CONDUCT ── -->
     <div class="term-section-hdr" style="margin-bottom:0">PERFORMANCE AND CONDUCT</div>
     <table class="term-tbl" style="margin-bottom:8px">
+        <colgroup>
+            <col style="width:30%">
+            <col style="width:3%">
+            <col style="width:3%">
+            <col style="width:3%">
+            <col style="width:3%">
+            <col style="width:3%">
+            <col style="width:3%">
+            <col>
+        </colgroup>
         <thead>
             <tr>
-                <th class="term-th-blue" rowspan="2" style="width:30%"></th>
-                <th class="term-th-blue" colspan="6"><!-- scale 1-6 --></th>
+                <th class="term-th-blue" rowspan="2"></th>
+                <th class="term-th-blue" colspan="6"></th>
                 <th class="term-th-blue" rowspan="2">Description</th>
             </tr>
             <tr>
                 <?php for ($s = 1; $s <= 6; $s++): ?>
-                <th class="term-th-blue" style="width:26px;font-size:8.5pt"><?= $s ?></th>
+                <th class="term-th-blue" style="font-size:8.5pt"><?= $s ?></th>
                 <?php endfor; ?>
             </tr>
         </thead>
@@ -520,11 +530,11 @@ if (show_subpage('2', $show_all, $show_pg)):
                 $cval = isset($rt[$ci['field']]) ? (int)$rt[$ci['field']] : null;
             ?>
             <tr>
-                <td style="font-weight:600;font-size:9pt"><?= htmlspecialchars($ci['name']) ?></td>
+                <td style="font-size:9pt"><?= htmlspecialchars($ci['name']) ?></td>
                 <?php for ($s = 1; $s <= 6; $s++): ?>
-                <td style="text-align:center"><?= ($cval !== null && $cval === $s) ? '✓' : '' ?></td>
+                <td style="text-align:center;font-size:11pt"><?= ($cval !== null && $cval === $s) ? '✓' : '' ?></td>
                 <?php endfor; ?>
-                <td style="font-size:8.5pt;color:#1a56db"><?= htmlspecialchars($ci['desc']) ?></td>
+                <td style="font-size:8.5pt"><?= htmlspecialchars($ci['desc']) ?></td>
             </tr>
             <?php endforeach; ?>
         </tbody>
