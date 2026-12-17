@@ -376,23 +376,35 @@ if (show_subpage('1', $show_all, $show_pg)):
         }
     ?>
     <div class="term-section-hdr" style="margin-bottom:0">PEARSON EDEXCEL SUBJECTS</div>
-    <table class="term-tbl" style="margin-bottom:4px">
+    <table class="term-tbl term-tbl-subjects" style="margin-bottom:4px">
+        <colgroup>
+            <col style="width:30px">
+            <col style="width:28%">
+            <col style="width:36px">
+            <col style="width:36px">
+            <col style="width:36px">
+            <col style="width:36px">
+            <col style="width:36px">
+            <col style="width:36px">
+            <col style="width:40px">
+            <col style="width:40px">
+        </colgroup>
         <thead>
             <tr>
-                <th class="term-th-blue" rowspan="2" style="width:26px">NO.</th>
+                <th class="term-th-blue" rowspan="2">NO.</th>
                 <th class="term-th-blue" rowspan="2">Subject</th>
                 <th class="term-th-blue" colspan="4" style="font-size:8.5pt">Progress Assessment</th>
                 <th class="term-th-blue" colspan="2" style="font-size:8pt">Semestral<br>Assessment</th>
-                <th class="term-th-blue" rowspan="2" style="width:36px">YTD</th>
-                <th class="term-th-blue" rowspan="2" style="width:36px">Grade</th>
+                <th class="term-th-blue" rowspan="2">YTD</th>
+                <th class="term-th-blue" rowspan="2">Grade</th>
             </tr>
             <tr>
-                <th class="term-th-blue" style="width:36px;font-size:8pt">Term 1</th>
-                <th class="term-th-blue" style="width:36px;font-size:8pt">Term 2</th>
-                <th class="term-th-blue" style="width:36px;font-size:8pt">Term 3</th>
-                <th class="term-th-blue" style="width:36px;font-size:8pt">Term 4</th>
-                <th class="term-th-blue" style="width:36px;font-size:8pt">SA1</th>
-                <th class="term-th-blue" style="width:36px;font-size:8pt">SA2</th>
+                <th class="term-th-blue" style="font-size:8pt">Term 1</th>
+                <th class="term-th-blue" style="font-size:8pt">Term 2</th>
+                <th class="term-th-blue" style="font-size:8pt">Term 3</th>
+                <th class="term-th-blue" style="font-size:8pt">Term 4</th>
+                <th class="term-th-blue" style="font-size:8pt">SA1</th>
+                <th class="term-th-blue" style="font-size:8pt">SA2</th>
             </tr>
         </thead>
         <tbody>
