@@ -121,7 +121,7 @@ $rt = $data_raport_term ?? [];
 
 // ── Wasathiyah values definition ─────────────────────────────────────────
 $wasathiyah_values = [
-    ['field' => 'w_tawazuth',   'name' => 'Tawazzuth (Moderation)',           'desc' => 'Demonstrates balanced thinking and avoids extreme attitudes'],
+    ['field' => 'w_tawazuth',   'name' => 'Tawazzuth (Moderation)',           'default_desc' => 'Demonstrates balanced thinking and avoids extreme attitudes'],
     ['field' => 'w_tawazun',    'name' => 'Tawazun (Balance)',                 'desc' => 'Maintains harmony between rights and responsibilities, material and spiritual needs'],
     ['field' => 'w_itidal',     'name' => 'I\'tidal (Justice)',                'desc' => 'Acts fairly and gives others their due rights'],
     ['field' => 'w_tasamuh',    'name' => 'Tasamuh (Tolerance)',               'desc' => 'Shows respect and acceptance toward differences in opinions, beliefs, and culture'],
@@ -476,12 +476,13 @@ if (show_subpage('1', $show_all, $show_pg)):
                 $wval = $rt[$wv['field']] ?? null;
                 $performed     = ($wval === 1 || $wval === '1');
                 $not_performed = ($wval === 0 || $wval === '0');
+                $wdesc = trim($rt[$wv['field'].'_desc'] ?? '') ?: $wv['default_desc'];
             ?>
             <tr>
                 <td style="font-size:9pt"><?= htmlspecialchars($wv['name']) ?></td>
                 <td style="text-align:center;font-size:11pt"><?= $performed ? '✓' : '' ?></td>
                 <td style="text-align:center;font-size:11pt"><?= $not_performed ? '✓' : '' ?></td>
-                <td style="font-size:8.5pt"><?= htmlspecialchars($wv['desc']) ?></td>
+                <td style="font-size:8.5pt"><?= htmlspecialchars($wdesc) ?></td>
             </tr>
             <?php endforeach; ?>
         </tbody>

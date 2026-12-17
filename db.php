@@ -558,6 +558,19 @@ function run_auto_migrations(): void {
         }
     } catch (\Throwable $e) { error_log('Migration v24 term urutan: '.$e->getMessage()); }
 
+    // v25: tambah kolom w_*_desc TEXT di raport_term untuk deskripsi wasathiyah per siswa
+    try {
+        $rt_cols = array_column($pdo->query("SHOW COLUMNS FROM raport_term")->fetchAll(PDO::FETCH_ASSOC), 'Field');
+        $wdesc_cols = ['w_tawazuth_desc','w_tawazun_desc','w_itidal_desc','w_tasamuh_desc',
+                       'w_musawah_desc','w_syura_desc','w_ishlah_desc','w_aulawiyah_desc',
+                       'w_tathawwur_desc','w_tahadhdur_desc'];
+        foreach ($wdesc_cols as $col) {
+            if (!in_array($col, $rt_cols)) {
+                $pdo->exec("ALTER TABLE raport_term ADD COLUMN `$col` TEXT DEFAULT NULL");
+            }
+        }
+    } catch (\Throwable $e) { error_log('Migration v25 raport_term w_desc: '.$e->getMessage()); }
+
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();
     if ($cnt === 0) {

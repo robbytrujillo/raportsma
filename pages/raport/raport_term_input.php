@@ -134,6 +134,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
         ':w_aulawiyah' => isset($_POST['w_aulawiyah']) ? (int)$_POST['w_aulawiyah'] : null,
         ':w_tathawwur' => isset($_POST['w_tathawwur']) ? (int)$_POST['w_tathawwur'] : null,
         ':w_tahadhdur' => isset($_POST['w_tahadhdur']) ? (int)$_POST['w_tahadhdur'] : null,
+        ':w_tawazuth_desc'  => trim($_POST['w_tawazuth_desc']  ?? '') ?: null,
+        ':w_tawazun_desc'   => trim($_POST['w_tawazun_desc']   ?? '') ?: null,
+        ':w_itidal_desc'    => trim($_POST['w_itidal_desc']    ?? '') ?: null,
+        ':w_tasamuh_desc'   => trim($_POST['w_tasamuh_desc']   ?? '') ?: null,
+        ':w_musawah_desc'   => trim($_POST['w_musawah_desc']   ?? '') ?: null,
+        ':w_syura_desc'     => trim($_POST['w_syura_desc']     ?? '') ?: null,
+        ':w_ishlah_desc'    => trim($_POST['w_ishlah_desc']    ?? '') ?: null,
+        ':w_aulawiyah_desc' => trim($_POST['w_aulawiyah_desc'] ?? '') ?: null,
+        ':w_tathawwur_desc' => trim($_POST['w_tathawwur_desc'] ?? '') ?: null,
+        ':w_tahadhdur_desc' => trim($_POST['w_tahadhdur_desc'] ?? '') ?: null,
         ':pc_academic_effort' => ($_POST['pc_academic_effort'] ?? '') !== '' ? (int)$_POST['pc_academic_effort'] : null,
         ':pc_participation'   => ($_POST['pc_participation']   ?? '') !== '' ? (int)$_POST['pc_participation']   : null,
         ':pc_respect'         => ($_POST['pc_respect']         ?? '') !== '' ? (int)$_POST['pc_respect']         : null,
@@ -152,6 +162,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
             (siswa_user_id, kelas_id, tahun_ajaran_id, term,
              w_tawazuth, w_tawazun, w_itidal, w_tasamuh, w_musawah,
              w_syura, w_ishlah, w_aulawiyah, w_tathawwur, w_tahadhdur,
+             w_tawazuth_desc, w_tawazun_desc, w_itidal_desc, w_tasamuh_desc, w_musawah_desc,
+             w_syura_desc, w_ishlah_desc, w_aulawiyah_desc, w_tathawwur_desc, w_tahadhdur_desc,
              pc_academic_effort, pc_participation, pc_respect, pc_cleanliness, pc_social_skill,
              att_days_absent, att_days_present, att_total_days,
              catatan_wali, catatan_boarding, updated_by)
@@ -159,6 +171,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
             (:uid,:kid,:ta,:term,
              :w_tawazuth,:w_tawazun,:w_itidal,:w_tasamuh,:w_musawah,
              :w_syura,:w_ishlah,:w_aulawiyah,:w_tathawwur,:w_tahadhdur,
+             :w_tawazuth_desc,:w_tawazun_desc,:w_itidal_desc,:w_tasamuh_desc,:w_musawah_desc,
+             :w_syura_desc,:w_ishlah_desc,:w_aulawiyah_desc,:w_tathawwur_desc,:w_tahadhdur_desc,
              :pc_academic_effort,:pc_participation,:pc_respect,:pc_cleanliness,:pc_social_skill,
              :att_absent,:att_present,:att_total,
              :catatan_wali,:catatan_boarding,:by)
@@ -167,6 +181,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
              w_tasamuh=VALUES(w_tasamuh), w_musawah=VALUES(w_musawah), w_syura=VALUES(w_syura),
              w_ishlah=VALUES(w_ishlah), w_aulawiyah=VALUES(w_aulawiyah), w_tathawwur=VALUES(w_tathawwur),
              w_tahadhdur=VALUES(w_tahadhdur),
+             w_tawazuth_desc=VALUES(w_tawazuth_desc), w_tawazun_desc=VALUES(w_tawazun_desc),
+             w_itidal_desc=VALUES(w_itidal_desc), w_tasamuh_desc=VALUES(w_tasamuh_desc),
+             w_musawah_desc=VALUES(w_musawah_desc), w_syura_desc=VALUES(w_syura_desc),
+             w_ishlah_desc=VALUES(w_ishlah_desc), w_aulawiyah_desc=VALUES(w_aulawiyah_desc),
+             w_tathawwur_desc=VALUES(w_tathawwur_desc), w_tahadhdur_desc=VALUES(w_tahadhdur_desc),
              pc_academic_effort=VALUES(pc_academic_effort), pc_participation=VALUES(pc_participation),
              pc_respect=VALUES(pc_respect), pc_cleanliness=VALUES(pc_cleanliness),
              pc_social_skill=VALUES(pc_social_skill),
@@ -336,9 +355,10 @@ $saved_uid = (int)($_GET['saved'] ?? 0);
                 <table style="width:100%;border-collapse:collapse;font-size:.85rem;margin-bottom:16px">
                     <thead>
                         <tr>
-                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff;font-weight:600">Value</th>
-                            <th style="padding:4px 8px;background:#1f3864;color:#fff;width:90px;text-align:center">Performed</th>
-                            <th style="padding:4px 8px;background:#1f3864;color:#fff;width:90px;text-align:center">Not Performed</th>
+                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff;font-weight:600;width:30%">Value</th>
+                            <th style="padding:4px 8px;background:#1f3864;color:#fff;width:72px;text-align:center">Performed</th>
+                            <th style="padding:4px 8px;background:#1f3864;color:#fff;width:84px;text-align:center">Not<br>Performed</th>
+                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff">Description</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -350,6 +370,11 @@ $saved_uid = (int)($_GET['saved'] ?? 0);
                             </td>
                             <td style="text-align:center;border-bottom:1px solid #f0f0f0">
                                 <input type="radio" name="<?= $wf ?>" value="0" id="<?= $wf ?>_0_m" class="w-radio-<?= $wf ?>">
+                            </td>
+                            <td style="padding:4px 6px;border-bottom:1px solid #f0f0f0">
+                                <textarea name="<?= $wf ?>_desc" id="<?= $wf ?>_desc_m" rows="2"
+                                    style="width:100%;font-size:.8rem;border:1px solid #d1d5db;border-radius:6px;padding:4px 6px;resize:vertical;font-family:inherit"
+                                    placeholder="Description…"></textarea>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -438,12 +463,14 @@ function openTermModal(data) {
 
     var ex = data.ex || {};
 
-    // Wasathiyah radios
+    // Wasathiyah radios + descriptions
     wasathiyahFields.forEach(function(f) {
         var val = ex[f];
         document.querySelectorAll('.w-radio-' + f).forEach(function(r) { r.checked = false; });
         if (val === 1 || val === '1') document.getElementById(f + '_1_m').checked = true;
         else if (val === 0 || val === '0') document.getElementById(f + '_0_m').checked = true;
+        var descEl = document.getElementById(f + '_desc_m');
+        if (descEl) descEl.value = ex[f + '_desc'] || '';
     });
 
     // Conduct radios
