@@ -197,10 +197,10 @@ $pearson_sa = [];   // [mapel_id]['sa1'/'sa2'] = nilai_akhir
 <style>
 .term-page { font-family: 'Times New Roman', serif; }
 .term-tbl  { width:100%; border-collapse:collapse; font-size:9.5pt; table-layout:fixed; }
-.term-tbl th, .term-tbl td { border:1px solid #000; padding:4px 7px; }
-/* NO dan Subject dikunci sama di semua tabel */
-.term-col-no      { width:30px; }
-.term-col-subject { width:185px; }
+.term-tbl th, .term-tbl td { border:1px solid #000; padding:4px 7px; overflow:hidden; }
+/* NO dan Subject lebar absolut, sama di semua tabel subjects */
+.term-col-no      { width:4.5%; }
+.term-col-subject { width:28%; }
 .term-th-blue { background:#1f3864; color:#fff; font-weight:700; text-align:center; }
 .term-th-dkblue { background:#0d1e3e; color:#fff; font-weight:700; text-align:center; }
 .term-row-alt { background:#dce6f1; }
@@ -295,8 +295,8 @@ if (show_subpage('1', $show_all, $show_pg)):
         <colgroup>
             <col class="term-col-no">
             <col class="term-col-subject">
-            <col style="width:50px">
-            <col style="width:50px">
+            <col style="width:7.5%">
+            <col style="width:7.5%">
             <col>
         </colgroup>
         <thead>
@@ -335,8 +335,8 @@ if (show_subpage('1', $show_all, $show_pg)):
         <colgroup>
             <col class="term-col-no">
             <col class="term-col-subject">
-            <col style="width:50px">
-            <col style="width:50px">
+            <col style="width:7.5%">
+            <col style="width:7.5%">
             <col>
         </colgroup>
         <thead>
@@ -382,14 +382,14 @@ if (show_subpage('1', $show_all, $show_pg)):
         <colgroup>
             <col class="term-col-no">
             <col class="term-col-subject">
-            <col style="width:46px">
-            <col style="width:46px">
-            <col style="width:46px">
-            <col style="width:46px">
-            <col style="width:46px">
-            <col style="width:46px">
-            <col style="width:46px">
-            <col style="width:46px">
+            <col style="width:8.4%">
+            <col style="width:8.4%">
+            <col style="width:8.4%">
+            <col style="width:8.4%">
+            <col style="width:8.4%">
+            <col style="width:8.4%">
+            <col style="width:8.4%">
+            <col style="width:7.1%">
         </colgroup>
         <thead>
             <tr>
