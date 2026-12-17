@@ -457,11 +457,17 @@ if (show_subpage('1', $show_all, $show_pg)):
     <!-- ── WASATHIYAH VALUES ── -->
     <div class="term-section-hdr" style="margin-bottom:0;margin-top:6px">WASATHIYAH VALUES</div>
     <table class="term-tbl" style="margin-bottom:8px">
+        <colgroup>
+            <col style="width:32.5%">
+            <col style="width:8.4%">
+            <col style="width:8.4%">
+            <col>
+        </colgroup>
         <thead>
             <tr>
-                <th class="term-th-blue" style="width:40%">Value</th>
-                <th class="term-th-blue" style="width:60px">Performed</th>
-                <th class="term-th-blue" style="width:70px">Not<br>performed</th>
+                <th class="term-th-blue">Value</th>
+                <th class="term-th-blue">Performed</th>
+                <th class="term-th-blue">Not<br>performed</th>
                 <th class="term-th-blue">Description</th>
             </tr>
         </thead>
@@ -472,9 +478,9 @@ if (show_subpage('1', $show_all, $show_pg)):
                 $not_performed = ($wval === 0 || $wval === '0');
             ?>
             <tr>
-                <td><?= htmlspecialchars($wv['name']) ?></td>
-                <td style="text-align:center"><?= $performed ? '✓' : '' ?></td>
-                <td style="text-align:center"><?= $not_performed ? '✓' : '' ?></td>
+                <td style="font-size:9pt"><?= htmlspecialchars($wv['name']) ?></td>
+                <td style="text-align:center;font-size:11pt"><?= $performed ? '✓' : '' ?></td>
+                <td style="text-align:center;font-size:11pt"><?= $not_performed ? '✓' : '' ?></td>
                 <td style="font-size:8.5pt"><?= htmlspecialchars($wv['desc']) ?></td>
             </tr>
             <?php endforeach; ?>
