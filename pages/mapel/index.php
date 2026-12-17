@@ -150,8 +150,11 @@ $page_n    = max(1, (int)($_GET['p'] ?? 1));
 // Term tab: tampilkan mapel dengan kelompok Diniyah, National, atau Pearson
 if ($is_term_tab) {
     $where_m  = "kelompok IN ('Diniyah','National','Pearson')";
+} elseif ($is_sem_tab) {
+    $where_m  = 'is_semester = 1';
 } else {
-    $where_m  = 'is_semester = ' . ($is_sem_tab ? '1' : '0');
+    // Reguler: is_semester=0 DAN bukan kelompok Term
+    $where_m  = "is_semester = 0 AND kelompok NOT IN ('Diniyah','National','Pearson')";
 }
 $params_m = [];
 if ($search_m) {
@@ -216,7 +219,7 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
     <div style="display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid #e5e7eb">
         <?php
         $tabs_def = [
-            'reguler'  => ['label'=>'Mapel Reguler',         'color'=>'#f97316', 'icon'=>'M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z', 'count' => db_row('SELECT COUNT(*) as n FROM mapel WHERE is_semester=0')['n']],
+            'reguler'  => ['label'=>'Mapel Reguler',         'color'=>'#f97316', 'icon'=>'M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z', 'count' => db_row("SELECT COUNT(*) as n FROM mapel WHERE is_semester=0 AND kelompok NOT IN ('Diniyah','National','Pearson')")['n']],
             'semester' => ['label'=>'Mapel Khusus Semester',  'color'=>'#7c3aed', 'icon'=>'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z', 'count' => db_row('SELECT COUNT(*) as n FROM mapel WHERE is_semester=1')['n']],
             'term'     => ['label'=>'Mapel Term (Global)',    'color'=>'#0891b2', 'icon'=>"M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15h6", 'count' => db_row("SELECT COUNT(*) as n FROM mapel WHERE kelompok IN ('Diniyah','National','Pearson')")['n']],
         ];
