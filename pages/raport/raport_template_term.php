@@ -459,15 +459,15 @@ if (show_subpage('1', $show_all, $show_pg)):
     <table class="term-tbl" style="margin-bottom:8px">
         <colgroup>
             <col style="width:32.5%">
-            <col style="width:8.4%">
-            <col style="width:8.4%">
+            <col style="width:11%">
+            <col style="width:11%">
             <col>
         </colgroup>
         <thead>
             <tr>
                 <th class="term-th-blue">Value</th>
-                <th class="term-th-blue">Performed</th>
-                <th class="term-th-blue">Not<br>performed</th>
+                <th class="term-th-blue" style="font-size:8.5pt">Performed</th>
+                <th class="term-th-blue" style="font-size:8.5pt">Not<br>performed</th>
                 <th class="term-th-blue">Description</th>
             </tr>
         </thead>
