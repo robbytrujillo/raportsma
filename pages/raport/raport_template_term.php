@@ -198,6 +198,7 @@ $pearson_sa = [];   // [mapel_id]['sa1'/'sa2'] = nilai_akhir
 .term-page { font-family: 'Times New Roman', serif; }
 .term-tbl  { width:100%; border-collapse:collapse; font-size:9.5pt; }
 .term-tbl th, .term-tbl td { border:1px solid #000; padding:4px 7px; }
+.term-tbl-subjects { table-layout:fixed; }
 .term-th-blue { background:#1f3864; color:#fff; font-weight:700; text-align:center; }
 .term-th-dkblue { background:#0d1e3e; color:#fff; font-weight:700; text-align:center; }
 .term-row-alt { background:#dce6f1; }
@@ -288,13 +289,20 @@ if (show_subpage('1', $show_all, $show_pg)):
     <!-- ── DINIYYAH SUBJECTS ── -->
     <?php if (!empty($nilai_diniyah)): ?>
     <div class="term-section-hdr" style="margin-bottom:0">DINIYYAH SUBJECTS</div>
-    <table class="term-tbl" style="margin-bottom:8px">
+    <table class="term-tbl term-tbl-subjects" style="margin-bottom:8px">
+        <colgroup>
+            <col style="width:30px">
+            <col style="width:28%">
+            <col style="width:46px">
+            <col style="width:46px">
+            <col>
+        </colgroup>
         <thead>
             <tr>
-                <th class="term-th-blue" style="width:26px">NO.</th>
+                <th class="term-th-blue">NO.</th>
                 <th class="term-th-blue">Subject</th>
-                <th class="term-th-blue" style="width:46px">Mark</th>
-                <th class="term-th-blue" style="width:46px">Grade</th>
+                <th class="term-th-blue">Mark</th>
+                <th class="term-th-blue">Grade</th>
                 <th class="term-th-blue">Competency Achievement</th>
             </tr>
         </thead>
@@ -321,13 +329,20 @@ if (show_subpage('1', $show_all, $show_pg)):
     <!-- ── NATIONAL SUBJECTS ── -->
     <?php if (!empty($nilai_national)): ?>
     <div class="term-section-hdr" style="margin-bottom:0">NATIONAL SUBJECTS</div>
-    <table class="term-tbl" style="margin-bottom:8px">
+    <table class="term-tbl term-tbl-subjects" style="margin-bottom:8px">
+        <colgroup>
+            <col style="width:30px">
+            <col style="width:28%">
+            <col style="width:46px">
+            <col style="width:46px">
+            <col>
+        </colgroup>
         <thead>
             <tr>
-                <th class="term-th-blue" style="width:26px">NO.</th>
+                <th class="term-th-blue">NO.</th>
                 <th class="term-th-blue">Subject</th>
-                <th class="term-th-blue" style="width:46px">Mark</th>
-                <th class="term-th-blue" style="width:46px">Grade</th>
+                <th class="term-th-blue">Mark</th>
+                <th class="term-th-blue">Grade</th>
                 <th class="term-th-blue">Competency Achievement</th>
             </tr>
         </thead>
