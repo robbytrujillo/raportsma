@@ -508,6 +508,56 @@ function run_auto_migrations(): void {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     } catch (\Throwable $e) { error_log('Migration v22 raport_term: '.$e->getMessage()); }
 
+    // v23: tabel nilai — tambah kolom nilai_t5..nilai_t10 + competency untuk jenis term (10 slot assignment)
+    try {
+        $cols_nilai = array_column($pdo->query("SHOW COLUMNS FROM nilai")->fetchAll(PDO::FETCH_ASSOC), 'Field');
+        foreach (['nilai_t5','nilai_t6','nilai_t7','nilai_t8','nilai_t9','nilai_t10'] as $col) {
+            if (!in_array($col, $cols_nilai)) {
+                $pdo->exec("ALTER TABLE nilai ADD COLUMN $col DECIMAL(5,2) DEFAULT NULL AFTER nilai_sas");
+            }
+        }
+        if (!in_array('competency', $cols_nilai)) {
+            $pdo->exec("ALTER TABLE nilai ADD COLUMN competency TEXT DEFAULT NULL AFTER nilai_t10");
+        }
+    } catch (\Throwable $e) { error_log('Migration v23 nilai term columns: '.$e->getMessage()); }
+
+    // v24: perbaiki urutan mapel Term (Diniyah/National/Pearson) berdasarkan nama
+    // AMAN: hanya update kolom `urutan` mapel yang sudah punya kelompok Term — tidak mengubah mapel reguler
+    try {
+        $term_urutan = [
+            // Diniyah: urutan 1-6
+            'Tawheed'           => ['kelompok'=>'Diniyah',  'urutan'=>1],
+            'Fiqh'              => ['kelompok'=>'Diniyah',  'urutan'=>2],
+            'Fiqih'             => ['kelompok'=>'Diniyah',  'urutan'=>2],
+            'Manners and Morals'=> ['kelompok'=>'Diniyah',  'urutan'=>3],
+            'Manners'           => ['kelompok'=>'Diniyah',  'urutan'=>3],
+            'Tafseer'           => ['kelompok'=>'Diniyah',  'urutan'=>4],
+            'Tafsir'            => ['kelompok'=>'Diniyah',  'urutan'=>4],
+            'Hadith'            => ['kelompok'=>'Diniyah',  'urutan'=>5],
+            'Hadits'            => ['kelompok'=>'Diniyah',  'urutan'=>5],
+            'Hadis'             => ['kelompok'=>'Diniyah',  'urutan'=>5],
+            'Arabic'            => ['kelompok'=>'Diniyah',  'urutan'=>6],
+            // National: urutan 1
+            'Indonesian'        => ['kelompok'=>'National', 'urutan'=>1],
+            'Bahasa Indonesia'  => ['kelompok'=>'National', 'urutan'=>1],
+            // Pearson: urutan 1-5
+            'English Language'  => ['kelompok'=>'Pearson',  'urutan'=>1],
+            'English'           => ['kelompok'=>'Pearson',  'urutan'=>1],
+            'Mathematics'       => ['kelompok'=>'Pearson',  'urutan'=>2],
+            'Math'              => ['kelompok'=>'Pearson',  'urutan'=>2],
+            'Physics'           => ['kelompok'=>'Pearson',  'urutan'=>3],
+            'Biology'           => ['kelompok'=>'Pearson',  'urutan'=>4],
+            'Chemistry'         => ['kelompok'=>'Pearson',  'urutan'=>5],
+        ];
+        foreach ($term_urutan as $nama => $cfg) {
+            $stmt = $pdo->prepare(
+                "UPDATE mapel SET urutan=:u
+                 WHERE kelompok=:kg AND LOWER(TRIM(nama_mapel)) LIKE LOWER(:nm)"
+            );
+            $stmt->execute([':u'=>$cfg['urutan'], ':kg'=>$cfg['kelompok'], ':nm'=>'%'.$nama.'%']);
+        }
+    } catch (\Throwable $e) { error_log('Migration v24 term urutan: '.$e->getMessage()); }
+
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();
     if ($cnt === 0) {

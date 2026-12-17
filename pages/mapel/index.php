@@ -4,6 +4,7 @@
  * Daftar Mata Pelajaran — admin
  * Tab 1: Mapel Reguler (is_semester = 0)
  * Tab 2: Mapel Khusus Semester — nama Arab, merger nilai
+ * Tab 3: Mapel Term (kelompok Diniyah/National/Pearson — khusus Global Term report)
  */
 require_role(['admin','super_admin']);
 require_once __DIR__ . '/../../excel.php';
@@ -90,15 +91,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'delete') {
         db_execute('DELETE FROM mapel WHERE id = :id', [':id'=>(int)$_POST['id']]);
         flash('success','Mata pelajaran dihapus.');
+    } elseif ($action === 'seed_term') {
+        // Seed 12 mapel Term default — skip jika nama + kelompok sudah ada (idempotent)
+        $seed_mapel = [
+            // Diniyah
+            ['nama'=>'Tawheed',           'kode'=>'TWH-TERM', 'kelompok'=>'Diniyah',  'urutan'=>1],
+            ['nama'=>'Fiqh',              'kode'=>'FQH-TERM', 'kelompok'=>'Diniyah',  'urutan'=>2],
+            ['nama'=>'Manners and Morals','kode'=>'MNR-TERM', 'kelompok'=>'Diniyah',  'urutan'=>3],
+            ['nama'=>'Tafseer',           'kode'=>'TFS-TERM', 'kelompok'=>'Diniyah',  'urutan'=>4],
+            ['nama'=>'Hadith',            'kode'=>'HDT-TERM', 'kelompok'=>'Diniyah',  'urutan'=>5],
+            ['nama'=>'Arabic',            'kode'=>'ARB-TERM', 'kelompok'=>'Diniyah',  'urutan'=>6],
+            // National
+            ['nama'=>'Indonesian',        'kode'=>'IND-TERM', 'kelompok'=>'National', 'urutan'=>1],
+            // Pearson
+            ['nama'=>'English Language',  'kode'=>'ENG-TERM', 'kelompok'=>'Pearson',  'urutan'=>1],
+            ['nama'=>'Mathematics',       'kode'=>'MTH-TERM', 'kelompok'=>'Pearson',  'urutan'=>2],
+            ['nama'=>'Physics',           'kode'=>'PHY-TERM', 'kelompok'=>'Pearson',  'urutan'=>3],
+            ['nama'=>'Biology',           'kode'=>'BIO-TERM', 'kelompok'=>'Pearson',  'urutan'=>4],
+            ['nama'=>'Chemistry',         'kode'=>'CHM-TERM', 'kelompok'=>'Pearson',  'urutan'=>5],
+        ];
+        $inserted = 0;
+        foreach ($seed_mapel as $sm) {
+            $exists = db_row(
+                'SELECT id FROM mapel WHERE LOWER(TRIM(nama_mapel))=LOWER(:n) AND kelompok=:kg LIMIT 1',
+                [':n'=>$sm['nama'], ':kg'=>$sm['kelompok']]
+            );
+            if (!$exists) {
+                db_execute(
+                    'INSERT INTO mapel (nama_mapel, kode_mapel, kelompok, urutan, is_semester)
+                     VALUES (:n,:k,:g,:u,0)',
+                    [':n'=>$sm['nama'],':k'=>$sm['kode'],':g'=>$sm['kelompok'],':u'=>$sm['urutan']]
+                );
+                $inserted++;
+            }
+        }
+        flash('success', $inserted > 0
+            ? "$inserted mapel Term berhasil ditambahkan."
+            : 'Semua mapel Term sudah ada, tidak ada yang ditambahkan.');
     }
     // Kembalikan ke tab yang sama
-    $back_tab = ($_POST['tab'] ?? '') === 'semester' ? '?tab=semester' : '';
+    $posted_tab = $_POST['tab'] ?? '';
+    $back_tab = $posted_tab === 'semester' ? '?tab=semester' : ($posted_tab === 'term' ? '?tab=term' : '');
     header('Location: /mapel' . $back_tab); exit;
 }
 
 // ── Tab aktif ──────────────────────────────────────────────────────────────
-$tab = ($_GET['tab'] ?? 'reguler') === 'semester' ? 'semester' : 'reguler';
-$is_sem_tab = ($tab === 'semester');
+$_tab_raw = $_GET['tab'] ?? 'reguler';
+$tab = in_array($_tab_raw, ['reguler','semester','term']) ? $_tab_raw : 'reguler';
+$is_sem_tab  = ($tab === 'semester');
+$is_term_tab = ($tab === 'term');
 
 // ── Paginasi ───────────────────────────────────────────────────────────────
 $search_m = trim($_GET['q'] ?? '');
@@ -106,7 +147,12 @@ $per_opts  = [10, 25, 50, 100];
 $per       = in_array((int)($_GET['per'] ?? 0), $per_opts) ? (int)$_GET['per'] : 25;
 $page_n    = max(1, (int)($_GET['p'] ?? 1));
 
-$where_m  = 'is_semester = ' . ($is_sem_tab ? '1' : '0');
+// Term tab: tampilkan mapel dengan kelompok Diniyah, National, atau Pearson
+if ($is_term_tab) {
+    $where_m  = "kelompok IN ('Diniyah','National','Pearson')";
+} else {
+    $where_m  = 'is_semester = ' . ($is_sem_tab ? '1' : '0');
+}
 $params_m = [];
 if ($search_m) {
     $where_m .= ' AND (nama_mapel LIKE :q1 OR kode_mapel LIKE :q2 OR nama_arab LIKE :q3)';
@@ -132,7 +178,8 @@ $mapel_induk = db_query("SELECT id, nama_mapel, kelompok FROM mapel WHERE parent
 // Mapel reguler (is_semester=0) untuk dropdown merged_from
 $mapel_reguler = array_filter($mapel_all, fn($m) => !(int)$m['is_semester']);
 
-$kelompok_opts = ['A','A (Wajib)','B','C','C Pilihan','D','Muatan Lokal'];
+// Kelompok reguler/semester + Term (Diniyah/National/Pearson)
+$kelompok_opts = ['A','A (Wajib)','B','C','C Pilihan','D','Muatan Lokal','Diniyah','National','Pearson'];
 $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$per]);
 ?>
 <div class="page-content">
@@ -167,30 +214,30 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
 
     <!-- ── Tab ───────────────────────────────────────────────── -->
     <div style="display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid #e5e7eb">
-        <a href="/mapel?tab=reguler"
-           style="padding:9px 20px;font-size:.88rem;font-weight:600;text-decoration:none;border-bottom:3px solid <?= !$is_sem_tab ? '#f97316' : 'transparent' ?>;margin-bottom:-2px;
-                  color:<?= !$is_sem_tab ? '#f97316' : '#6b7280' ?>">
+        <?php
+        $tabs_def = [
+            'reguler'  => ['label'=>'Mapel Reguler',         'color'=>'#f97316', 'icon'=>'M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2zM22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z', 'count' => db_row('SELECT COUNT(*) as n FROM mapel WHERE is_semester=0')['n']],
+            'semester' => ['label'=>'Mapel Khusus Semester',  'color'=>'#7c3aed', 'icon'=>'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z', 'count' => db_row('SELECT COUNT(*) as n FROM mapel WHERE is_semester=1')['n']],
+            'term'     => ['label'=>'Mapel Term (Global)',    'color'=>'#0891b2', 'icon'=>"M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M12 18v-6M9 15h6", 'count' => db_row("SELECT COUNT(*) as n FROM mapel WHERE kelompok IN ('Diniyah','National','Pearson')")['n']],
+        ];
+        foreach ($tabs_def as $tk => $tv):
+            $active = ($tab === $tk);
+        ?>
+        <a href="/mapel?tab=<?= $tk ?>"
+           style="padding:9px 20px;font-size:.88rem;font-weight:600;text-decoration:none;
+                  border-bottom:3px solid <?= $active ? $tv['color'] : 'transparent' ?>;
+                  margin-bottom:-2px;color:<?= $active ? $tv['color'] : '#6b7280' ?>">
             <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:5px">
-                <path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/>
+                <path d="<?= $tv['icon'] ?>"/>
             </svg>
-            Mapel Reguler
-            <span style="background:<?= !$is_sem_tab ? '#f97316' : '#e5e7eb' ?>;color:<?= !$is_sem_tab ? '#fff' : '#6b7280' ?>;
-                  border-radius:30px;padding:1px 8px;font-size:.75rem;margin-left:6px">
-                <?= (int)db_row('SELECT COUNT(*) as n FROM mapel WHERE is_semester=0')['n'] ?>
+            <?= $tv['label'] ?>
+            <span style="background:<?= $active ? $tv['color'] : '#e5e7eb' ?>;
+                         color:<?= $active ? '#fff' : '#6b7280' ?>;
+                         border-radius:30px;padding:1px 8px;font-size:.75rem;margin-left:6px">
+                <?= (int)$tv['count'] ?>
             </span>
         </a>
-        <a href="/mapel?tab=semester"
-           style="padding:9px 20px;font-size:.88rem;font-weight:600;text-decoration:none;border-bottom:3px solid <?= $is_sem_tab ? '#7c3aed' : 'transparent' ?>;margin-bottom:-2px;
-                  color:<?= $is_sem_tab ? '#7c3aed' : '#6b7280' ?>">
-            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:5px">
-                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-            </svg>
-            Mapel Khusus Semester
-            <span style="background:<?= $is_sem_tab ? '#7c3aed' : '#e5e7eb' ?>;color:<?= $is_sem_tab ? '#fff' : '#6b7280' ?>;
-                  border-radius:30px;padding:1px 8px;font-size:.75rem;margin-left:6px">
-                <?= (int)db_row('SELECT COUNT(*) as n FROM mapel WHERE is_semester=1')['n'] ?>
-            </span>
-        </a>
+        <?php endforeach; ?>
     </div>
 
     <?php if ($is_sem_tab): ?>
@@ -199,6 +246,31 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
         <strong>ℹ️ Mapel Khusus Semester</strong> — Mapel ini hanya muncul di <strong>Rapor Semester (SAS)</strong>, tidak tampil di input nilai Bulanan/ASTS.<br>
         Fitur ekstra: <strong>Nama Arab/Latin</strong> (ditampilkan berdampingan di rapor diniyah) &amp;
         <strong>Merger Nilai</strong> (nilai mapel ini = rata-rata otomatis dari 2+ mapel reguler — misal: Fiqih Semester = rata-rata Fiqih + Ushul Fiqih).
+    </div>
+    <?php elseif ($is_term_tab): ?>
+    <!-- Info panel khusus Term -->
+    <div style="background:#ecfeff;border:1.5px solid #67e8f9;border-radius:12px;padding:12px 16px;margin-bottom:16px;font-size:.85rem;color:#0e7490;line-height:1.6">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap">
+            <div>
+                <strong>ℹ️ Mapel Term (Global Class)</strong> — Mapel di tab ini digunakan khusus untuk <strong>Rapor Term</strong> kelas Global (4× per tahun).<br>
+                Set <strong>Kelompok</strong> mapel ke:
+                <span style="background:#0891b2;color:#fff;border-radius:4px;padding:1px 7px;font-size:.8rem;margin:0 2px">Diniyah</span> untuk mapel diniyah,
+                <span style="background:#0891b2;color:#fff;border-radius:4px;padding:1px 7px;font-size:.8rem;margin:0 2px">National</span> untuk mapel nasional, atau
+                <span style="background:#0891b2;color:#fff;border-radius:4px;padding:1px 7px;font-size:.8rem;margin:0 2px">Pearson</span> untuk mapel Pearson Edexcel.<br>
+                Mapel Term <strong>bersifat reguler</strong> (is_semester = tidak dicentang) — nilainya diinput via <em>Input Nilai → Jenis: Term</em>.
+            </div>
+            <form method="POST" action="/mapel?tab=term" onsubmit="return confirm('Insert 12 mapel Term default (Tawheed, Fiqh, Manners and Morals, Tafseer, Hadith, Arabic, Indonesian, English Language, Mathematics, Physics, Biology, Chemistry)?\n\nMapel yang sudah ada akan dilewati.')">
+                <?= csrf_field() ?>
+                <input type="hidden" name="action" value="seed_term">
+                <input type="hidden" name="tab" value="term">
+                <button type="submit" class="btn btn-primary" style="white-space:nowrap;border-radius:30px;font-size:.82rem;padding:7px 16px;background:#0891b2;border-color:#0891b2">
+                    <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" style="vertical-align:-2px;margin-right:5px">
+                        <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    Seed Mapel Term Default
+                </button>
+            </form>
+        </div>
     </div>
     <?php endif; ?>
 
@@ -234,7 +306,7 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
     <div class="card">
         <div class="card-header">
             <span>
-                <?= $is_sem_tab ? 'Mapel Khusus Semester' : 'Mapel Reguler' ?>
+                <?= $is_term_tab ? 'Mapel Term (Global Class)' : ($is_sem_tab ? 'Mapel Khusus Semester' : 'Mapel Reguler') ?>
             </span>
             <span class="text-sm text-gray-500"><?= $total_m ?> mapel</span>
         </div>
@@ -249,9 +321,13 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
                         <th>Nama Arab / Latin</th>
                         <th title="Nilai mapel ini dihitung dari rata-rata mapel sumber">Merger Nilai</th>
                         <?php endif; ?>
+                        <?php if ($is_term_tab): ?>
+                        <th>Kelompok Term</th>
+                        <?php else: ?>
                         <th>Sub-label</th>
                         <th>Induk</th>
                         <th>Kelompok</th>
+                        <?php endif; ?>
                         <th style="text-align:center">Urutan</th>
                         <th>Aksi</th>
                     </tr>
@@ -259,8 +335,8 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
                 <tbody>
                     <?php if (empty($mapel_list)): ?>
                     <tr>
-                        <td colspan="<?= $is_sem_tab ? 10 : 8 ?>" class="text-center py-8 text-gray-400">
-                            <?= $is_sem_tab ? 'Belum ada mapel khusus semester.' : 'Belum ada mata pelajaran.' ?>
+                        <td colspan="<?= $is_term_tab ? 6 : ($is_sem_tab ? 10 : 8) ?>" class="text-center py-8 text-gray-400">
+                            <?= $is_term_tab ? 'Belum ada mapel term. Tambah mapel baru dan set kelompok ke Diniyah/National/Pearson.' : ($is_sem_tab ? 'Belum ada mapel khusus semester.' : 'Belum ada mata pelajaran.') ?>
                         </td>
                     </tr>
                     <?php else: ?>
@@ -308,12 +384,19 @@ $qstr_m = http_build_query(['page'=>'mapel','tab'=>$tab,'q'=>$search_m,'per'=>$p
                             <?php endif; ?>
                         </td>
                         <?php endif; ?>
+                        <?php if ($is_term_tab): ?>
+                        <td>
+                            <?php $kls_term=['Diniyah'=>'badge-teal','National'=>'badge-blue','Pearson'=>'badge-purple']; ?>
+                            <span class="badge <?= $kls_term[$m['kelompok']] ?? 'badge-gray' ?>"><?= e($m['kelompok']) ?></span>
+                        </td>
+                        <?php else: ?>
                         <td class="text-center"><?= e($m['sub_label'] ?: '-') ?></td>
                         <td class="text-xs text-gray-500"><?= e($nama_induk) ?></td>
                         <td>
                             <?php $kls=['A'=>'badge-blue','A (Wajib)'=>'badge-blue','B'=>'badge-orange','C'=>'badge-green','C Pilihan'=>'badge-teal','D'=>'badge-red','Muatan Lokal'=>'badge-purple']; ?>
-                                <span class="badge <?= $kls[$m['kelompok']] ?? 'badge-gray' ?>">Kel. <?= e($m['kelompok']) ?></span>
+                            <span class="badge <?= $kls[$m['kelompok']] ?? 'badge-gray' ?>">Kel. <?= e($m['kelompok']) ?></span>
                         </td>
+                        <?php endif; ?>
                         <td class="text-center text-gray-400"><?= $m['urutan'] ?: '-' ?></td>
                         <td>
                             <div class="flex gap-1" style="white-space:nowrap">

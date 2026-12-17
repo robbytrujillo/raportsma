@@ -304,7 +304,7 @@ if (show_subpage('1', $show_all, $show_pg)):
                 $na_d  = (float)($nv['nilai_akhir'] ?? 0);
                 $has_d = $nv['id'] !== null;
                 $grd_d = $has_d ? term_grade($na_d) : '';
-                $desk_d = trim($nv['deskripsi'] ?? '') ?: trim($nv['catatan'] ?? '');
+                $desk_d = trim($nv['competency'] ?? '') ?: trim($nv['deskripsi'] ?? '') ?: trim($nv['catatan'] ?? '');
             ?>
             <tr<?= $dn % 2 === 0 ? '' : '' ?>>
                 <td style="text-align:center"><?= $dn ?></td>
@@ -337,7 +337,7 @@ if (show_subpage('1', $show_all, $show_pg)):
                 $na_n  = (float)($nv['nilai_akhir'] ?? 0);
                 $has_n = $nv['id'] !== null;
                 $grd_n = $has_n ? term_grade($na_n) : '';
-                $desk_n = trim($nv['deskripsi'] ?? '') ?: trim($nv['catatan'] ?? '');
+                $desk_n = trim($nv['competency'] ?? '') ?: trim($nv['deskripsi'] ?? '') ?: trim($nv['catatan'] ?? '');
             ?>
             <tr>
                 <td style="text-align:center"><?= $nn ?></td>
@@ -506,7 +506,7 @@ if (show_subpage('2', $show_all, $show_pg)):
     $all_desc_mapel = array_merge($nilai_diniyah, $nilai_national, $nilai_pearson);
     $desc_no = 0;
     foreach ($all_desc_mapel as $nv):
-        $desk_all = trim($nv['deskripsi'] ?? '') ?: trim($nv['catatan'] ?? '');
+        $desk_all = trim($nv['competency'] ?? '') ?: trim($nv['deskripsi'] ?? '') ?: trim($nv['catatan'] ?? '');
         if (!$desk_all && $nv['id'] === null) continue; // skip kosong total
         $desc_no++;
     ?>

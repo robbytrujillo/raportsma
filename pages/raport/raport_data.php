@@ -53,6 +53,9 @@ if (in_array($jenis, ['bulanan','sts','term']) && $bulan) {
     $nilai_params[':bulan'] = $bulan;
 }
 
+// Untuk jenis non-term: exclude mapel kelompok Term agar rapor bulanan/sts/semester tidak terkontaminasi
+$excl_term_cond = ($jenis !== 'term') ? " AND m.kelompok NOT IN ('Diniyah','National','Pearson')" : '';
+
 $nilai_list = db_query(
     "SELECT n.*, m.nama_mapel, m.kelompok, m.kode_mapel, m.parent_id, m.sub_label, m.urutan
      FROM nilai n
@@ -61,23 +64,37 @@ $nilai_list = db_query(
        AND n.tahun_ajaran_id = :ta
        AND n.jenis_raport = :jenis
        $bulan_cond
+       $excl_term_cond
      ORDER BY m.kelompok, m.urutan, m.nama_mapel",
     $nilai_params
 );
 
 // ── Tambahkan mapel dari penugasan guru yang belum ada nilainya ─────────────
-// Patokan: guru_mapel_kelas (penugasan guru) untuk kelas & TA ini.
-// Mapel yang sudah ditugaskan ke kelas SELALU muncul di raport,
-// dengan nilai_akhir = 0 dan deskripsi kosong jika belum diisi guru.
-$penugasan_mapel = db_query(
-    "SELECT DISTINCT m.id as mapel_id, m.nama_mapel, m.kelompok, m.kode_mapel,
-                     m.parent_id, m.sub_label, m.urutan
-     FROM guru_mapel_kelas gmk
-     INNER JOIN mapel m ON m.id = gmk.mapel_id
-     WHERE gmk.kelas_id = :kid AND gmk.tahun_ajaran_id = :ta
-     ORDER BY m.kelompok, m.urutan, m.nama_mapel",
-    [':kid' => $kelas_id_historis, ':ta' => $ta_id]
-);
+// Untuk jenis 'term': ambil langsung semua mapel kelompok Diniyah/National/Pearson
+// (tidak perlu penugasan guru individual — mapel Term berlaku untuk semua kelas Global)
+// Untuk jenis lain: tetap pakai guru_mapel_kelas seperti biasa.
+if ($jenis === 'term') {
+    $penugasan_mapel = db_query(
+        "SELECT m.id as mapel_id, m.nama_mapel, m.kelompok, m.kode_mapel,
+                m.parent_id, m.sub_label, m.urutan
+         FROM mapel m
+         WHERE m.kelompok IN ('Diniyah','National','Pearson')
+           AND m.is_semester = 0
+         ORDER BY m.kelompok, m.urutan, m.nama_mapel"
+    );
+} else {
+    // Non-term: exclude mapel kelompok Term agar tidak masuk ke rapor bulanan/sts/semester
+    $penugasan_mapel = db_query(
+        "SELECT DISTINCT m.id as mapel_id, m.nama_mapel, m.kelompok, m.kode_mapel,
+                         m.parent_id, m.sub_label, m.urutan
+         FROM guru_mapel_kelas gmk
+         INNER JOIN mapel m ON m.id = gmk.mapel_id
+         WHERE gmk.kelas_id = :kid AND gmk.tahun_ajaran_id = :ta
+           AND m.kelompok NOT IN ('Diniyah','National','Pearson')
+         ORDER BY m.kelompok, m.urutan, m.nama_mapel",
+        [':kid' => $kelas_id_historis, ':ta' => $ta_id]
+    );
+}
 
 // Index nilai yang sudah ada berdasarkan mapel_id agar pencarian O(1)
 $mapel_id_terisi = array_flip(array_column($nilai_list, 'mapel_id'));
@@ -102,6 +119,13 @@ foreach ($penugasan_mapel as $pm) {
         'nilai_sts'       => 0,
         'nilai_kumulatif' => 0,
         'nilai_sas'       => 0,
+        'nilai_t5'        => null,
+        'nilai_t6'        => null,
+        'nilai_t7'        => null,
+        'nilai_t8'        => null,
+        'nilai_t9'        => null,
+        'nilai_t10'       => null,
+        'competency'      => '',
         'nilai_akhir'    => 0,
         'predikat'       => null,
         'catatan'        => '',

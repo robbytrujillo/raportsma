@@ -34,6 +34,7 @@ $page_titles = [
     'raport.view'         => 'Detail Rapor',
     'raport.manage'       => 'Manajemen Rapor',
     'raport.manage_nilai' => 'Manajemen Nilai Rapor',
+    'raport.term_input'   => 'Input Rapor Term',
     'siswa'        => 'Data Murid',
     'siswa.create' => 'Tambah Murid',
     'siswa.edit'   => 'Edit Murid',

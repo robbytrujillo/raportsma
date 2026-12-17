@@ -6,7 +6,7 @@
  *
  * URL: ?page=raport.term_input&ta=X&kelas=X&term=1
  */
-require_role(['super_admin','admin','wali_kelas']);
+require_role(['super_admin','admin','wali_kelas','guru']);
 
 $user     = current_user();
 $role     = $user['role'];
@@ -34,16 +34,25 @@ $term_labels = [
     4 => 'Term 4 — April–June',
 ];
 
-// ── Kelas list ────────────────────────────────────────────────────────────
+// ── Kelas list — hanya kelas Global ──────────────────────────────────────
 if (in_array($role, ['super_admin','admin'])) {
     $kelas_list = db_query(
-        "SELECT k.* FROM kelas k WHERE k.tahun_ajaran_id=:ta {$_unit_sql} ORDER BY k.nama_kelas",
+        "SELECT k.* FROM kelas k WHERE k.tahun_ajaran_id=:ta AND k.nama_kelas LIKE '%Global%' {$_unit_sql} ORDER BY k.nama_kelas",
         [':ta'=>$ta_id]
     );
-} else {
-    // wali_kelas: hanya kelas yang dia pegang
+} elseif ($role === 'wali_kelas') {
+    // wali_kelas: hanya kelas Global yang dia pegang
     $kelas_list = db_query(
-        "SELECT k.* FROM kelas k WHERE k.wali_kelas_id=:uid AND k.tahun_ajaran_id=:ta {$_unit_sql} ORDER BY k.nama_kelas",
+        "SELECT k.* FROM kelas k WHERE k.wali_kelas_id=:uid AND k.tahun_ajaran_id=:ta AND k.nama_kelas LIKE '%Global%' {$_unit_sql} ORDER BY k.nama_kelas",
+        [':uid'=>$user['id'],':ta'=>$ta_id]
+    );
+} else {
+    // guru: hanya kelas Global tempat dia mengajar
+    $kelas_list = db_query(
+        "SELECT DISTINCT k.* FROM kelas k
+         INNER JOIN guru_mapel_kelas gmk ON gmk.kelas_id=k.id
+         WHERE gmk.guru_user_id=:uid AND k.tahun_ajaran_id=:ta AND k.nama_kelas LIKE '%Global%' {$_unit_sql}
+         ORDER BY k.nama_kelas",
         [':uid'=>$user['id'],':ta'=>$ta_id]
     );
 }
@@ -102,6 +111,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     if ($role === 'wali_kelas') {
         $wali_check = db_row('SELECT id FROM kelas WHERE id=:id AND wali_kelas_id=:uid', [':id'=>$p_kelas,':uid'=>$user['id']]);
         if (!$wali_check) { flash('error','Akses ditolak.'); header('Location: /raport.term_input?ta='.$p_ta.'&kelas='.$p_kelas.'&term='.$p_term); exit; }
+    } elseif ($role === 'guru') {
+        $guru_check = db_row(
+            'SELECT gmk.id FROM guru_mapel_kelas gmk WHERE gmk.kelas_id=:id AND gmk.guru_user_id=:uid LIMIT 1',
+            [':id'=>$p_kelas,':uid'=>$user['id']]
+        );
+        if (!$guru_check) { flash('error','Akses ditolak.'); header('Location: /raport.term_input?ta='.$p_ta.'&kelas='.$p_kelas.'&term='.$p_term); exit; }
     }
 
     $data = [

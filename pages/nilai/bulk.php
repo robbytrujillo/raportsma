@@ -1,7 +1,7 @@
-<?php
+﻿<?php
 /**
  * pages/nilai/bulk.php
- * Input nilai bulk â€" semua siswa dalam 1 kelas Ã&mdash; 1 mapel sekaligus
+ * Input nilai bulk Ã¢â‚¬" semua siswa dalam 1 kelas Ãƒ&mdash; 1 mapel sekaligus
  * Tampilan seperti format Excel: header info + tabel siswa + tabel deskripsi kriteria
  */
 require_role(['admin', 'super_admin', 'guru', 'wali_kelas']);
@@ -25,7 +25,7 @@ $mapel_id  = (int)($_GET['mapel'] ?? 0);
 $jenis     = $_GET['jenis'] ?? 'bulanan';
 $bulan     = (int)($_GET['bulan'] ?? 0);
 
-/* â"€â"€ Deskripsi default per kriteria (CRUD) â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€
+/* Ã¢"â‚¬Ã¢"â‚¬ Deskripsi default per kriteria (CRUD) Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬
    Disimpan di tabel nilai_deskripsi_kriteria (dibuat runtime jika belum ada)
    Struktur: mapel_id, kelas_id, tahun_ajaran_id, jenis_raport, bulan, kriteria, deskripsi
 */
@@ -43,7 +43,7 @@ db()->exec("CREATE TABLE IF NOT EXISTS nilai_deskripsi (
     UNIQUE KEY uk_dk (mapel_id, kelas_id, tahun_ajaran_id, jenis_raport, bulan, kriteria)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 
-/* â"€â"€ Handle POST: simpan nilai bulk + deskripsi â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€*/
+/* Ã¢"â‚¬Ã¢"â‚¬ Handle POST: simpan nilai bulk + deskripsi Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬*/
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     $p_ta    = (int)$_POST['tahun_ajaran_id'];
     $p_kelas = (int)$_POST['kelas_id'];
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     // Untuk jenis term, bulan = nomor term (1-4)
     if ($p_jenis === 'term' && $p_bulan && ($p_bulan < 1 || $p_bulan > 4)) $p_bulan = null;
 
-    // ── VALIDASI OTORISASI: pastikan guru ini ditugaskan di mapel+kelas tersebut ──
+    // â”€â”€ VALIDASI OTORISASI: pastikan guru ini ditugaskan di mapel+kelas tersebut â”€â”€
     if (!in_array($role, ['admin', 'super_admin'])) {
         $penugasan_valid = false;
         if ($guru_status === 'wali_kelas' && in_array($p_kelas, $wali_kelas_ids)) {
@@ -103,6 +103,76 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     foreach ($siswa_ids as $sid) {
         $sid = (int)$sid;
 
+
+        if ($p_jenis === 'term') {
+            // â”€â”€ TERM: 10 slot assignment + competency + catatan â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            // Slot 1-3 reuse nilai_harian_1/2/3, Slot 4 reuse nilai_tugas, Slot 5-10 = nilai_t5..t10
+            $slots_raw = [];
+            for ($ti = 1; $ti <= 10; $ti++) $slots_raw[$ti] = $_POST["t{$ti}_{$sid}"] ?? '';
+            $slots = array_map(fn($r) => $r !== '' ? (float)$r : null, $slots_raw);
+
+            $competency = trim($_POST["competency_$sid"] ?? '');
+            $catatan    = trim($_POST["catatan_$sid"]   ?? '');
+
+            // Hitung nilai akhir = rata-rata slot yang terisi
+            $filled = array_filter($slots, fn($v) => $v !== null);
+            $na = count($filled) > 0 ? round(array_sum($filled) / count($filled), 2) : 0;
+
+            $ada_isian = count($filled) > 0 || $competency !== '' || $catatan !== '';
+
+            $term_existing = db_row(
+                'SELECT id FROM nilai WHERE siswa_user_id=:sid AND mapel_id=:m AND kelas_id=:k
+                  AND tahun_ajaran_id=:ta AND jenis_raport=:j AND bulan=:b LIMIT 1',
+                [':sid'=>$sid,':m'=>$p_mapel,':k'=>$p_kelas,':ta'=>$p_ta,
+                 ':j'=>$p_jenis,':b'=>$p_bulan]
+            );
+            if (!$ada_isian && !$term_existing) continue;
+
+            if ($na >= $krit_a)      $pred = 'A';
+            elseif ($na >= $krit_b)  $pred = 'B';
+            elseif ($na >= $krit_c)  $pred = 'C';
+            else                     $pred = 'D';
+
+            db_execute(
+                'INSERT INTO nilai
+                    (siswa_user_id, mapel_id, kelas_id, tahun_ajaran_id, guru_user_id,
+                     jenis_raport, bulan,
+                     nilai_harian_1, nilai_harian_2, nilai_harian_3,
+                     nilai_tugas, nilai_t5, nilai_t6, nilai_t7, nilai_t8, nilai_t9, nilai_t10,
+                     nilai_akhir, predikat, deskripsi, competency, catatan)
+                 VALUES
+                    (:sid,:m,:k,:ta,:guru,:j,:b,:t1,:t2,:t3,:t4,:t5,:t6,:t7,:t8,:t9,:t10,
+                     :na,:pred,:comp,:comp2,:cat)
+                 ON DUPLICATE KEY UPDATE
+                    guru_user_id   = VALUES(guru_user_id),
+                    nilai_harian_1 = VALUES(nilai_harian_1),
+                    nilai_harian_2 = VALUES(nilai_harian_2),
+                    nilai_harian_3 = VALUES(nilai_harian_3),
+                    nilai_tugas    = VALUES(nilai_tugas),
+                    nilai_t5       = VALUES(nilai_t5),
+                    nilai_t6       = VALUES(nilai_t6),
+                    nilai_t7       = VALUES(nilai_t7),
+                    nilai_t8       = VALUES(nilai_t8),
+                    nilai_t9       = VALUES(nilai_t9),
+                    nilai_t10      = VALUES(nilai_t10),
+                    nilai_akhir    = VALUES(nilai_akhir),
+                    predikat       = VALUES(predikat),
+                    deskripsi      = VALUES(deskripsi),
+                    competency     = VALUES(competency),
+                    catatan        = VALUES(catatan)',
+                [':sid'=>$sid, ':m'=>$p_mapel, ':k'=>$p_kelas, ':ta'=>$p_ta,
+                 ':guru'=>$user['id'], ':j'=>$p_jenis, ':b'=>$p_bulan,
+                 ':t1'=>$slots[1],':t2'=>$slots[2],':t3'=>$slots[3],':t4'=>$slots[4],
+                 ':t5'=>$slots[5],':t6'=>$slots[6],':t7'=>$slots[7],
+                 ':t8'=>$slots[8],':t9'=>$slots[9],':t10'=>$slots[10],
+                 ':na'=>$na, ':pred'=>$pred, ':comp'=>$competency, ':comp2'=>$competency,
+                 ':cat'=>$catatan]
+            );
+            continue; // lanjut ke siswa berikutnya
+        }
+
+        // â”€â”€ NON-TERM: alur lama â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
         // Baca raw string untuk membedakan "benar-benar kosong/tidak diketik" vs "diketik 0"
         $h1_raw   = $_POST["h1_$sid"]    ?? '';
         $h2_raw   = $_POST["h2_$sid"]    ?? '';
@@ -125,7 +195,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
 
         // Deteksi apakah guru benar-benar mengisi sesuatu untuk siswa ini
         // Jika semua field komponen kosong (null) dan tidak ada deskripsi/catatan,
-        // skip INSERT baru — tapi tetap UPDATE jika record sudah ada.
+        // skip INSERT baru  -  tapi tetap UPDATE jika record sudah ada.
         $ada_isian = ($h1 !== null || $h2 !== null || $h3 !== null || $tug !== null
                    || $sts !== null || $kumu !== null || $sas !== null
                    || $desk_siswa !== '' || $catatan !== '');
@@ -138,7 +208,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
              ':j'=>$p_jenis,':b'=>$p_bulan,':b2'=>$p_bulan]
         );
 
-        // Jika guru tidak mengisi apapun DAN record belum ada → skip, jangan buat row nilai_akhir=0
+        // Jika guru tidak mengisi apapun DAN record belum ada â†’ skip, jangan buat row nilai_akhir=0
         if (!$ada_isian && !$existing_record) continue;
 
         // Konversi null ke 0 untuk komponen numerik sebelum disimpan ke DB
@@ -195,7 +265,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
         }
 
         // Auto-isi deskripsi: jika kosong ATAU jika isinya adalah deskripsi
-        // kriteria lain (stale â€" predikat siswa berubah), ganti dengan yang benar
+        // kriteria lain (stale Ã¢â‚¬" predikat siswa berubah), ganti dengan yang benar
         $deskripsi_kriteria_lain = array_filter($all_desk, fn($k) => $k !== $pred, ARRAY_FILTER_USE_KEY);
         $is_stale = $desk_siswa !== '' && in_array($desk_siswa, array_values($deskripsi_kriteria_lain), true);
         if ($desk_siswa === '' || $is_stale) {
@@ -258,7 +328,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     exit;
 }
 
-/* â"€â"€ Data pendukung â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€*/
+/* Ã¢"â‚¬Ã¢"â‚¬ Data pendukung Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬*/
 $ta_list   = db_query('SELECT * FROM tahun_ajaran ORDER BY id DESC');
 $sekolah   = sekolah_info();
 $krit_a    = (float)($sekolah['kriteria_a_min'] ?? 92);
@@ -271,7 +341,7 @@ $_unit_sql = $_unit_f['sql'];
 if (in_array($role, ['admin','super_admin','kepala_sekolah'])) {
     $kelas_list = db_query("SELECT * FROM kelas k WHERE k.tahun_ajaran_id=:ta {$_unit_sql} ORDER BY k.nama_kelas", [':ta'=>$ta_id]);
 } elseif ($guru_status === 'wali_kelas') {
-    // :uid2 = nilai sama dengan :uid â€" PDO tidak boleh pakai named param duplikat
+    // :uid2 = nilai sama dengan :uid Ã¢â‚¬" PDO tidak boleh pakai named param duplikat
     $kelas_list = db_query(
         "SELECT DISTINCT k.* FROM kelas k
          LEFT JOIN guru_mapel_kelas gmk ON gmk.kelas_id=k.id AND gmk.guru_user_id=:uid
@@ -290,43 +360,52 @@ if (in_array($role, ['admin','super_admin','kepala_sekolah'])) {
 
 // Mapel sesuai kelas & hak akses
 // Logika is_semester:
-//   jenis = semester → tampilkan HANYA mapel is_semester=1 (khusus semester/SAS)
-//   jenis = bulanan/sts → tampilkan HANYA mapel is_semester=0 (reguler)
+//   jenis = semester â†’ tampilkan HANYA mapel is_semester=1 (khusus semester/SAS)
+//   jenis = bulanan/sts â†’ tampilkan HANYA mapel is_semester=0 (reguler)
 $mapel_list = [];
 if ($kelas_id) {
-    // term: tampilkan semua mapel (is_semester=0 reguler — guru input per mapel per term)
-    $ism_filter = ($jenis === 'semester') ? ' AND m.is_semester = 1' : ' AND m.is_semester = 0';
-
-    if (in_array($role, ['admin','super_admin'])) {
+    if ($jenis === 'term') {
+        // Term: semua mapel kelompok Term — tidak perlu penugasan guru
         $mapel_list = db_query(
-            "SELECT DISTINCT m.* FROM mapel m
-             INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
-             WHERE gmk.kelas_id=:kid {$ism_filter} ORDER BY m.urutan, m.nama_mapel",
-            [':kid'=>$kelas_id]
-        );
-    } elseif ($guru_status === 'wali_kelas' && in_array($kelas_id, $wali_kelas_ids)) {
-        $mapel_list = db_query(
-            "SELECT DISTINCT m.* FROM mapel m
-             INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
-             WHERE gmk.kelas_id=:kid {$ism_filter} ORDER BY m.urutan, m.nama_mapel",
-            [':kid'=>$kelas_id]
+            "SELECT * FROM mapel
+             WHERE kelompok IN ('Diniyah','National','Pearson') AND is_semester = 0
+             ORDER BY kelompok, urutan, nama_mapel"
         );
     } else {
-        $mapel_list = db_query(
-            "SELECT DISTINCT m.* FROM mapel m
-             INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
-             WHERE gmk.guru_user_id=:uid AND gmk.kelas_id=:kid {$ism_filter} ORDER BY m.urutan, m.nama_mapel",
-            [':uid'=>$user['id'],':kid'=>$kelas_id]
-        );
+        // Non-term: exclude mapel Term agar tidak muncul di bulanan/sts/semester
+        $ism_filter = ($jenis === 'semester') ? ' AND m.is_semester = 1' : ' AND m.is_semester = 0';
+        $excl_term  = " AND m.kelompok NOT IN ('Diniyah','National','Pearson')";
+        if (in_array($role, ['admin','super_admin'])) {
+            $mapel_list = db_query(
+                "SELECT DISTINCT m.* FROM mapel m
+                 INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
+                 WHERE gmk.kelas_id=:kid {$ism_filter} {$excl_term} ORDER BY m.urutan, m.nama_mapel",
+                [':kid'=>$kelas_id]
+            );
+        } elseif ($guru_status === 'wali_kelas' && in_array($kelas_id, $wali_kelas_ids)) {
+            $mapel_list = db_query(
+                "SELECT DISTINCT m.* FROM mapel m
+                 INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
+                 WHERE gmk.kelas_id=:kid {$ism_filter} {$excl_term} ORDER BY m.urutan, m.nama_mapel",
+                [':kid'=>$kelas_id]
+            );
+        } else {
+            $mapel_list = db_query(
+                "SELECT DISTINCT m.* FROM mapel m
+                 INNER JOIN guru_mapel_kelas gmk ON gmk.mapel_id=m.id
+                 WHERE gmk.guru_user_id=:uid AND gmk.kelas_id=:kid {$ism_filter} {$excl_term} ORDER BY m.urutan, m.nama_mapel",
+                [':uid'=>$user['id'],':kid'=>$kelas_id]
+            );
+        }
     }
 }
 
-// ── Guard: reset mapel_id jika tidak ada dalam mapel_list kelas ini ──
+// â”€â”€ Guard: reset mapel_id jika tidak ada dalam mapel_list kelas ini â”€â”€
 // Ini mencegah tampil & simpan nilai dengan mapel sisa kelas lain di URL
 if ($mapel_id && !empty($mapel_list)) {
     $valid_mapel_ids = array_column($mapel_list, 'id');
     if (!in_array($mapel_id, $valid_mapel_ids)) {
-        $mapel_id = 0; // reset — paksa guru pilih mapel yang sesuai kelas ini
+        $mapel_id = 0; // reset  -  paksa guru pilih mapel yang sesuai kelas ini
     }
 }
 
@@ -395,13 +474,13 @@ if ($kelas_id && $mapel_id && $jenis === 'bulanan') {
 }
 
 if ($kolom_aktif_db) {
-    // State tersimpan eksplisit di DB → pakai langsung
+    // State tersimpan eksplisit di DB â†’ pakai langsung
     $db_aktif_nh1   = (int)$kolom_aktif_db['aktif_nh1'];
     $db_aktif_nh2   = (int)$kolom_aktif_db['aktif_nh2'];
     $db_aktif_nh3   = (int)$kolom_aktif_db['aktif_nh3'];
     $db_aktif_tugas = (int)$kolom_aktif_db['aktif_tugas'];
 } elseif (!empty($existing_nilai)) {
-    // Belum ada di nilai_kolom_aktif (input dari versi lama) →
+    // Belum ada di nilai_kolom_aktif (input dari versi lama) â†’
     // Infer dari data nilai yang sudah tersimpan:
     // kolom aktif = kolom yang nilai rata-ratanya > 0 di antara siswa yang sudah diinput.
     // Jika SEMUA siswa bernilai 0 di suatu kolom, kolom itu dianggap tidak aktif.
@@ -421,7 +500,7 @@ if ($kolom_aktif_db) {
         $db_aktif_nh1 = $db_aktif_nh2 = $db_aktif_nh3 = $db_aktif_tugas = 1;
     }
 } else {
-    // Belum ada nilai sama sekali → default semua aktif
+    // Belum ada nilai sama sekali â†’ default semua aktif
     $db_aktif_nh1 = $db_aktif_nh2 = $db_aktif_nh3 = $db_aktif_tugas = 1;
 }
 
@@ -430,20 +509,20 @@ $jenis_opts = [
     'bulanan'  => 'Bulanan (NH + Tugas)',
     'sts'      => 'ASTS / Asesmen Sumatif Tengah Semester',
     'semester' => 'Semester / SAS',
-    'term'     => 'Term — Global Class (per 3 bulan)',
+    'term'     => 'Term - Global Class (per 3 bulan)',
 ];
 // Term options depend on selected TA semester
 $ta_sem_bulk = 1;
 foreach ($ta_list as $_ta_r) { if ((int)$_ta_r['id'] === $ta_id) { $ta_sem_bulk = (int)$_ta_r['semester']; break; } }
 $term_bulan_opts = $ta_sem_bulk === 1
-    ? [1 => 'Term 1 (July – September)', 2 => 'Term 2 (October – December)']
-    : [3 => 'Term 3 (January – March)',  4 => 'Term 4 (April – June)'];
+    ? [1 => 'Term 1 (July - September)', 2 => 'Term 2 (October - December)']
+    : [3 => 'Term 3 (January - March)',  4 => 'Term 4 (April - June)'];
 $ready = $kelas_id && $mapel_id && $ta_id;
 ?>
 
 <div class="page-content">
 
-    <!-- â"€â"€ PAGE HEADER â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ -->
+    <!-- Ã¢"â‚¬Ã¢"â‚¬ PAGE HEADER Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ -->
     <div class="page-header">
         <div>
             <h1 class="page-title">Input Nilai Kelas</h1>
@@ -483,7 +562,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
         </div>
     </div>
 
-    <!-- â"€â"€ STEP 1: PILIH FILTER â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ -->
+    <!-- Ã¢"â‚¬Ã¢"â‚¬ STEP 1: PILIH FILTER Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ -->
     <div class="card mb-5">
         <div class="card-header">
             <span class="flex items-center gap-2">
@@ -616,7 +695,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
 
     <?php else: ?>
 
-    <!-- â"€â"€ INFO HEADER (seperti format Excel) â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ -->
+    <!-- Ã¢"â‚¬Ã¢"â‚¬ INFO HEADER (seperti format Excel) Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ -->
     <div class="card mb-4" style="border-left:4px solid #f97316">
         <div class="card-body py-3">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
@@ -640,7 +719,12 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                 <div class="flex gap-2">
                     <span class="text-gray-400 w-36 flex-shrink-0">Periode</span>
                     <span class="font-semibold">:
-                        <?= $jenis==='semester' ? 'Akhir Semester' : e($bulan_opts[$bulan] ?? '-') ?></span>
+                        <?php
+                        if ($jenis === 'semester') echo 'Akhir Semester';
+                        elseif ($jenis === 'term')  echo e($term_bulan_opts[$bulan] ?? "Term $bulan");
+                        else                        echo e($bulan_opts[$bulan] ?? '-');
+                        ?>
+                    </span>
                 </div>
                 <div class="flex gap-2">
                     <span class="text-gray-400 w-36 flex-shrink-0">Jumlah Murid</span>
@@ -650,7 +734,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
         </div>
     </div>
 
-    <!-- â"€â"€ STEP 2: FORM INPUT â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ -->
+    <!-- Ã¢"â‚¬Ã¢"â‚¬ STEP 2: FORM INPUT Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ -->
     <form method="POST" action="/nilai.bulk" id="formBulk">
         <?= csrf_field() ?>
         <input type="hidden" name="tahun_ajaran_id" value="<?= $ta_id ?>">
@@ -671,7 +755,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
 
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-5">
 
-            <!-- â"€â"€ KIRI: Tabel Nilai Siswa â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ -->
+            <!-- Ã¢"â‚¬Ã¢"â‚¬ KIRI: Tabel Nilai Siswa Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ -->
             <div class="xl:col-span-2">
                 <div class="card">
                     <div class="card-header">
@@ -718,10 +802,10 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                     </div>
 
                     <div class="table-container">
-                        <table class="data-table" id="tblNilai">
+                        <table class="data-table" id="tblNilai" <?= $jenis==='term' ? 'style="font-size:.78rem"' : '' ?>>
                             <thead>
                                 <?php if ($jenis === 'bulanan'): ?>
-                                <!-- Baris checkbox pemilih kolom — hanya bulanan -->
+                                <!-- Baris checkbox pemilih kolom  -  hanya bulanan -->
                                 <tr style="background:#fff7ed">
                                     <th colspan="2"
                                         style="text-align:right;font-size:.7rem;color:#9ca3af;font-weight:500;padding:4px 8px">
@@ -750,6 +834,20 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     <?php endforeach; ?>
                                     <th colspan="3"></th>
                                 </tr>
+                                <?php elseif ($jenis === 'term'): ?>
+                                <!-- Term: baris 1 label periode -->
+                                <?php
+                                $term_label = $bulan == 1 ? 'Assignment July &ndash; September' :
+                                             ($bulan == 2 ? 'Nilai Tugas, PH, Project Oktober &ndash; Desember' :
+                                             ($bulan == 3 ? 'Assignment January &ndash; March' : 'Assignment April &ndash; June'));
+                                $term_num_label = 'TERM ' . ($bulan ?: '?');
+                                ?>
+                                <tr style="background:#0f3460;color:#fff">
+                                    <th colspan="2" style="padding:5px 8px;font-size:.72rem;text-align:left">Term <?= $bulan ?></th>
+                                    <th colspan="10" style="text-align:center;padding:5px 4px;font-size:.72rem;font-weight:600"><?= $term_label ?></th>
+                                    <th style="text-align:center;padding:5px 4px;font-size:.72rem;writing-mode:vertical-rl;transform:rotate(180deg);min-width:28px"><?= $term_num_label ?></th>
+                                    <th colspan="2" style="padding:5px 4px"></th>
+                                </tr>
                                 <?php endif; ?>
                                 <tr>
                                     <th style="width:32px">No</th>
@@ -759,6 +857,10 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     <th style="width:68px">NH2</th>
                                     <th style="width:68px">NH3</th>
                                     <th style="width:68px">Tugas</th>
+                                    <?php elseif ($jenis === 'term'): ?>
+                                    <?php for ($ti=1;$ti<=10;$ti++): ?>
+                                    <th style="width:48px;text-align:center;background:#e8edf5;color:#0f3460;font-size:.72rem"><?= $ti ?></th>
+                                    <?php endfor; ?>
                                     <?php elseif ($jenis === 'sts'): ?>
                                     <th style="width:82px">ASTS</th>
                                     <th style="width:100px;background:#f0f9ff;color:#0369a1;font-weight:700">Kumulatif
@@ -767,8 +869,8 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     <th style="width:90px">Nilai SAS</th>
                                     <?php endif; ?>
                                     <?php if ($jenis !== 'sts'): ?>
-                                    <th style="width:72px">
-                                        <span class="text-orange-600">Nilai</span>
+                                    <th style="width:62px">
+                                        <span class="<?= $jenis==='term' ? '' : 'text-orange-600' ?>" style="<?= $jenis==='term' ? 'color:#0f3460;font-weight:700' : '' ?>"><?= $jenis==='term' ? $term_num_label??'Term' : 'Nilai' ?></span>
                                     </th>
                                     <?php endif; ?>
                                     <th style="width:42px">Pred.</th>
@@ -783,6 +885,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                 </tr>
                             </thead>
                             <tbody>
+
                                 <?php if (empty($siswa_list)): ?>
                                 <tr>
                                     <td colspan="10" class="text-center py-8 text-gray-400">Tidak ada murid di kelas
@@ -833,6 +936,31 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                             data-field="tugas" onchange="hitungBaris(<?= $s['id'] ?>)">
                                     </td>
 
+
+                                    <?php elseif ($jenis === 'term'):
+                                    // Mapping: slot 1-3 → nilai_harian_1/2/3, slot 4 → nilai_tugas, slot 5-10 → nilai_t5..t10
+                                    $slot_cols = [
+                                        1=>'nilai_harian_1', 2=>'nilai_harian_2', 3=>'nilai_harian_3',
+                                        4=>'nilai_tugas',
+                                        5=>'nilai_t5', 6=>'nilai_t6', 7=>'nilai_t7',
+                                        8=>'nilai_t8', 9=>'nilai_t9', 10=>'nilai_t10'
+                                    ];
+                                    ?>
+                                    <?php for ($ti=1; $ti<=10; $ti++):
+                                        $slot_val = $nv[$slot_cols[$ti]] ?? '';
+                                        $slot_val = ($slot_val !== null && $slot_val !== '' && (float)$slot_val > 0) ? (float)$slot_val : '';
+                                    ?>
+                                    <td style="padding:2px">
+                                        <input type="number" name="t<?= $ti ?>_<?= $s['id'] ?>" min="0" max="100" step="0.01"
+                                            value="<?= $slot_val ?>" placeholder="-"
+                                            class="term-slot-input form-control text-center"
+                                            style="padding:3px 2px;font-size:.77rem;width:46px"
+                                            data-sid="<?= $s['id'] ?>" data-slot="<?= $ti ?>"
+                                            onchange="hitungBarisTermJs(<?= $s['id'] ?>)">
+                                    </td>
+                                    <?php endfor; ?>
+
+
                                     <?php elseif ($jenis === 'sts'): ?>
                                     <td>
                                         <input type="number" name="sts_<?= $s['id'] ?>" min="0" max="100" step="0.01"
@@ -860,7 +988,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                     </td>
                                     <?php endif; ?>
 
-                                    <!-- Nilai Akhir (readonly, dihitung JS) — disembunyikan untuk ASTS -->
+                                    <!-- Nilai Akhir (readonly, dihitung JS)  -  disembunyikan untuk ASTS -->
                                     <?php if ($jenis !== 'sts'): ?>
                                     <td>
                                         <input type="number" id="na_<?= $s['id'] ?>"
@@ -896,9 +1024,39 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                         </button>
                                     </td>
                                 </tr>
-                                <!-- Baris deskripsi siswa (tersembunyi, expand via tombol) -->
-                                <tr id="deskRow_<?= $s['id'] ?>" style="display:none;background:#fffbf5">
-                                    <td colspan="<?= $jenis==='bulanan'?10:8 ?>" style="padding:8px 12px">
+                                <!-- Baris deskripsi/competency siswa (tersembunyi, expand via tombol) -->
+                                <tr id="deskRow_<?= $s['id'] ?>" style="display:none;background:<?= $jenis==='term'?'#eef4ff':'#fffbf5' ?>">
+                                    <td colspan="<?= $jenis==='bulanan'?10:($jenis==='term'?15:8) ?>" style="padding:8px 12px">
+                                        <?php if ($jenis === 'term'): ?>
+                                        <!-- Term: Competency Achievement + Note/Comment -->
+                                        <div class="flex gap-3 items-start">
+                                            <div class="flex-1">
+                                                <label class="text-xs font-semibold" style="color:#0f3460;display:block;margin-bottom:3px">
+                                                    Competency Achievement — <?= e($s['nama_lengkap']) ?>
+                                                </label>
+                                                <textarea name="competency_<?= $s['id'] ?>"
+                                                    rows="3" class="form-control text-sm"
+                                                    style="font-size:.82rem;border-color:#a0b4d4"
+                                                    placeholder="Describe what the student is able to do / understand..."><?= e($nv['competency'] ?? $nv['deskripsi'] ?? '') ?></textarea>
+                                            </div>
+                                            <div class="flex-1">
+                                                <label class="text-xs font-semibold text-gray-500" style="display:block;margin-bottom:3px">
+                                                    Note / Comment — <?= e($s['nama_lengkap']) ?>
+                                                </label>
+                                                <textarea name="catatan_<?= $s['id'] ?>"
+                                                    rows="3" class="form-control text-sm"
+                                                    style="font-size:.82rem"
+                                                    placeholder="Additional notes about the student's performance..."><?= e($nv['catatan'] ?? '') ?></textarea>
+                                            </div>
+                                            <div class="flex flex-col gap-1 flex-shrink-0">
+                                                <button type="submit" class="btn btn-sm btn-primary"
+                                                    style="min-width:70px;border-radius:30px">Simpan</button>
+                                                <button type="button" class="btn btn-sm btn-secondary"
+                                                    style="min-width:70px;border-radius:30px"
+                                                    onclick="toggleDeskSiswa(<?= $s['id'] ?>)">Tutup</button>
+                                            </div>
+                                        </div>
+                                        <?php else: ?>
                                         <div class="flex flex-col gap-2">
                                             <div class="flex items-center gap-2">
                                                 <label class="text-xs font-semibold text-gray-500 whitespace-nowrap">
@@ -937,16 +1095,17 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                                         </div>
                                         <input type="hidden" name="catatan_<?= $s['id'] ?>"
                                             value="<?= e($nv['catatan'] ?? '') ?>">
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
                             </tbody>
                             <?php if (!empty($siswa_list)): ?>
                             <tfoot>
-                                <tr style="background:#fff7ed;font-weight:700">
-                                    <td colspan="<?= $jenis==='bulanan'?6:3 ?>" class="text-right px-3 py-2 text-sm">
+                                <tr style="background:<?= $jenis==='term'?'#e8edf5':'#fff7ed' ?>;font-weight:700">
+                                    <td colspan="<?= $jenis==='bulanan'?6:($jenis==='term'?12:3) ?>" class="text-right px-3 py-2 text-sm">
                                         Rata-rata Kelas:</td>
-                                    <td class="text-center text-orange-600" id="rataKelas">-</td>
+                                    <td class="text-center <?= $jenis==='term'?'':'text-orange-600' ?>" style="<?= $jenis==='term'?'color:#0f3460':'' ?>" id="rataKelas">-</td>
                                     <td colspan="3"></td>
                                 </tr>
                             </tfoot>
@@ -968,7 +1127,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                 </div>
             </div>
 
-            <!-- â"€â"€ KANAN: Deskripsi Kriteria â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ -->
+            <!-- Ã¢"â‚¬Ã¢"â‚¬ KANAN: Deskripsi Kriteria Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ -->
             <div class="xl:col-span-1">
                 <div class="card" style="position:sticky;top:80px">
                     <div class="card-header">
@@ -1038,7 +1197,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
     <?php endif; ?>
 </div>
 
-<!-- ══ Modal Review Nilai ═══════════════════════════════════════════════ -->
+<!-- â•â• Modal Review Nilai â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
 <?php if (!empty($siswa_list) && $kelas_id && $mapel_id): ?>
 <div id="modalReviewNilai" style="display:none;position:fixed;inset:0;z-index:1050;
     background:rgba(0,0,0,.45);align-items:center;justify-content:center;padding:16px">
@@ -1121,7 +1280,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
 </div>
 
 <script>
-/* Data siswa dari PHP — dipakai fungsi bukaReviewNilai() */
+/* Data siswa dari PHP  -  dipakai fungsi bukaReviewNilai() */
 const REVIEW_SISWA = <?= json_encode(array_values(array_map(fn($s) => [
     'id'   => (int)$s['id'],
     'nama' => $s['nama_lengkap'],
@@ -1132,7 +1291,7 @@ const REVIEW_SISWA = <?= json_encode(array_values(array_map(fn($s) => [
 
 
 <script>
-/* â"€â"€ Konfigurasi kriteria dari server â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€â"€ */
+/* Ã¢"â‚¬Ã¢"â‚¬ Konfigurasi kriteria dari server Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ */
 const KRIT = {
     A: <?= $krit_a ?>,
     B: <?= $krit_b ?>,
@@ -1194,10 +1353,10 @@ function hitungBaris(sid, isInit = false) {
     const naEl = document.getElementById(`na_${sid}`);
     if (naEl) {
         // Saat init: jika field sudah diisi dari DB (ada value), recalc tapi tetap tampilkan.
-        // Jika field kosong (belum diinput guru), biarkan kosong — jangan tampilkan "0".
+        // Jika field kosong (belum diinput guru), biarkan kosong  -  jangan tampilkan "0".
         // Saat user edit (isInit=false): selalu tampilkan hasil kalkulasi.
         if (isInit && naEl.value === '') {
-            // kosong dari DB → biarkan kosong, skip update
+            // kosong dari DB â†’ biarkan kosong, skip update
         } else {
             naEl.value = na.toFixed(2);
         }
@@ -1214,7 +1373,7 @@ function hitungBaris(sid, isInit = false) {
         // Saat init & kosong: biarkan '-'
         const showPred = isInit ? (naEl && naEl.value !== '') : true;
         predEl.textContent = (na > 0 && showPred) ? pred : '-';
-        // predEl.textContent = na > 0 ? pred : 'â€"';
+        // predEl.textContent = na > 0 ? pred : 'Ã¢â‚¬"';
         predEl.className = 'font-bold ' + {
             A: 'text-green-600',
             B: 'text-blue-600',
@@ -1264,9 +1423,43 @@ function hitungRataKelas() {
 }
 
 /**
+ * Hitung nilai akhir term: rata-rata dari semua slot yang diisi (1-10).
+ */
+function hitungBarisTermJs(sid) {
+    const slots = [];
+    for (let ti = 1; ti <= 10; ti++) {
+        const el = document.querySelector(`[name="t${ti}_${sid}"]`);
+        if (el && el.value.trim() !== '') {
+            const v = parseFloat(el.value);
+            if (!isNaN(v)) slots.push(v);
+        }
+    }
+    const na = slots.length > 0
+        ? Math.round((slots.reduce((a, b) => a + b, 0) / slots.length) * 100) / 100
+        : 0;
+
+    const naEl = document.getElementById(`na_${sid}`);
+    if (naEl) naEl.value = slots.length > 0 ? na.toFixed(2) : '';
+
+    let pred = 'D';
+    if (na >= KRIT.A) pred = 'A';
+    else if (na >= KRIT.B) pred = 'B';
+    else if (na >= KRIT.C) pred = 'C';
+
+    const predEl = document.getElementById(`pred_${sid}`);
+    if (predEl) {
+        predEl.textContent = slots.length > 0 ? pred : '-';
+        predEl.className = 'font-bold ' + {A:'text-green-600',B:'text-blue-600',C:'text-yellow-600',D:'text-red-500'}[pred];
+    }
+    hitungRataKelas();
+}
+
+
+
+/**
  * Expand/collapse baris deskripsi siswa.
  * Saat dibuka: auto-koreksi jika isi textarea adalah deskripsi kriteria LAIN
- * (stale â€" predikat siswa berubah sejak terakhir disimpan).
+ * (stale Ã¢â‚¬" predikat siswa berubah sejak terakhir disimpan).
  */
 function toggleDeskSiswa(sid) {
     const row = document.getElementById(`deskRow_${sid}`);
@@ -1309,7 +1502,7 @@ function toggleDeskSiswa(sid) {
 }
 
 /**
- * Simpan deskripsi siswa â€" konfirmasi visual tanpa reload halaman.
+ * Simpan deskripsi siswa Ã¢â‚¬" konfirmasi visual tanpa reload halaman.
  * Nilai textarea sudah otomatis ikut form submit (name="deskripsi_SID"),
  * tombol ini hanya memberi feedback visual bahwa teks sudah terkunci.
  */
@@ -1492,7 +1685,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // ── Terapkan state awal dari PHP (sudah di-inject via checked attribute) ──
+        // â”€â”€ Terapkan state awal dari PHP (sudah di-inject via checked attribute) â”€â”€
         document.querySelectorAll('.kolom-aktif-chk').forEach(chk => {
             terapkanKolom(chk.dataset.col, chk.checked);
         });
@@ -1515,7 +1708,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const base = importLink.href.split('&aktif_')[0];
                 importLink.href = base + aktifParams;
             }
-            // Export link — sinkronkan kolom aktif agar template yg diunduh konsisten
+            // Export link  -  sinkronkan kolom aktif agar template yg diunduh konsisten
             const exportLink = document.getElementById('linkExportExcel');
             if (exportLink) {
                 const base = exportLink.href.split('&aktif_')[0];
@@ -1525,7 +1718,7 @@ document.addEventListener('DOMContentLoaded', () => {
         // Update link sesuai state awal
         updateImportLink();
 
-        // ── Checkbox change: disable kolom + recalc ──────────────────────
+        // â”€â”€ Checkbox change: disable kolom + recalc â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         document.querySelectorAll('.kolom-aktif-chk').forEach(chk => {
             chk.addEventListener('change', function() {
                 terapkanKolom(this.dataset.col, this.checked);
@@ -1537,7 +1730,7 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
 
-        // ── Sebelum submit: sync hidden inputs ───────────────────────────
+        // â”€â”€ Sebelum submit: sync hidden inputs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         document.getElementById('formBulk')?.addEventListener('submit', function() {
             document.querySelectorAll('.kolom-aktif-chk').forEach(chk => {
                 const hid = document.getElementById(hidMap[chk.dataset.col]);
@@ -1546,18 +1739,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // ── Hitung semua baris (setelah state kolom di-restore) ──────────────
+    // â”€â”€ Hitung semua baris (setelah state kolom di-restore) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     document.querySelectorAll('[id^="row_"]').forEach(row => {
-        const sid = row.id.replace('row_', '');
-        hitungBaris(parseInt(sid), true); // isInit=true: jangan tampilkan "0" untuk baris kosong
+        const sid = parseInt(row.id.replace('row_', ''));
+        if (JENIS === 'term') {
+            hitungBarisTermJs(sid);
+        } else {
+            hitungBaris(sid, true);
+        }
     });
 });
 
-/* ══ Review Nilai: buka / tutup / render ════════════════════════════════
+/* â•â• Review Nilai: buka / tutup / render â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
    Membaca state langsung dari DOM (nilai & deskripsi yang sedang ada di
    halaman, termasuk yang baru diketik tapi belum disimpan).
    REVIEW_SISWA di-inject PHP di atas (array [{id, nama, nis}]).
-════════════════════════════════════════════════════════════════════════ */
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
 function bukaReviewNilai() {
     const modal = document.getElementById('modalReviewNilai');
     if (!modal) return;
@@ -1587,7 +1784,7 @@ function renderReviewTabel() {
         '-': '#9ca3af'
     };
 
-    // ── Kumpulkan data terkini dari DOM per siswa ──────────────────────
+    // â”€â”€ Kumpulkan data terkini dari DOM per siswa â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const rows = REVIEW_SISWA.map(s => {
         const sid = s.id;
 
@@ -1614,7 +1811,7 @@ function renderReviewTabel() {
         };
     });
 
-    // ── Statistik ringkas ──────────────────────────────────────────────
+    // â”€â”€ Statistik ringkas â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     const total = rows.length;
     const nilaiIsi = rows.filter(r => r.na !== null).length;
     const deskIsi = rows.filter(r => r.desk !== '').length;
@@ -1638,7 +1835,7 @@ function renderReviewTabel() {
         stat('Deskripsi Kosong', deskKosong, total, deskKosong > 0 ? '#d97706' : '#9ca3af') +
         stat('Lengkap', lengkap, total, lengkap === total ? '#16a34a' : '#6366f1');
 
-    // ── Filter ─────────────────────────────────────────────────────────
+    // â”€â”€ Filter â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     let filtered = rows;
     if (filter === 'nilai_kosong') filtered = rows.filter(r => r.na === null);
     else if (filter === 'desk_kosong') filtered = rows.filter(r => r.desk === '');
@@ -1646,7 +1843,7 @@ function renderReviewTabel() {
 
     if (jmlEl) jmlEl.textContent = filtered.length + ' siswa';
 
-    // ── Render baris ───────────────────────────────────────────────────
+    // â”€â”€ Render baris â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     if (filtered.length === 0) {
         tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:24px;
             color:#9ca3af;font-size:.85rem">Tidak ada siswa untuk filter ini.</td></tr>`;
@@ -1669,7 +1866,7 @@ function renderReviewTabel() {
         let deskHtml;
         if (r.desk !== '') {
             // Tampilkan teks deskripsi (maks 80 karakter)
-            const preview = r.desk.length > 80 ? r.desk.slice(0, 80) + '…' : r.desk;
+            const preview = r.desk.length > 80 ? r.desk.slice(0, 80) + ' - ¦' : r.desk;
             deskHtml = `<span style="color:#1f2328">${preview.replace(/</g,'&lt;')}</span>`;
         } else {
             deskHtml = `<span style="color:#d97706;font-size:.75rem;font-weight:600">

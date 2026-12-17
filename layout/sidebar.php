@@ -134,6 +134,16 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       <span class="sidebar-nav-label">Absensi</span>
       <span class="sidebar-tooltip">Absensi</span>
     </a>
+    <?php if ($role === 'guru' && $sb_guru_status !== 'koordinator'): ?>
+    <a href="/raport.term_input" data-page="raport.term_input">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <path d="M3 9h18M3 15h18M12 3v18"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Rapor Term</span>
+      <span class="sidebar-tooltip">Input Rapor Term</span>
+    </a>
+    <?php endif; ?>
     <?php endif; ?>
 
     <!-- ── MENU KHUSUS WALI KELAS ──────────────────────────────────
