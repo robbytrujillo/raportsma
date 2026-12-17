@@ -442,12 +442,13 @@ if (show_subpage('1', $show_all, $show_pg)):
                 <td style="text-align:center;font-weight:700"><?= htmlspecialchars($grd_p) ?></td>
             </tr>
             <?php endforeach; ?>
-            <!-- Average row -->
+            <!-- Average row: colspan 8 → label, col 9 = YTD avg, col 10 = Grade (blank) -->
             <tr style="font-weight:700;background:#f9f9f9">
-                <td colspan="9" style="text-align:right;padding-right:10px">Average</td>
+                <td colspan="8" style="text-align:right;padding-right:10px">Average</td>
                 <td style="text-align:center">
                     <?= $ytd_cnt > 0 ? number_format(round($ytd_sum / $ytd_cnt, 2), 2) : '' ?>
                 </td>
+                <td></td>
             </tr>
         </tbody>
     </table>
