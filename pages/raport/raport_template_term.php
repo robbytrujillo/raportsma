@@ -476,7 +476,7 @@ if (show_subpage('1', $show_all, $show_pg)):
                 $wval = $rt[$wv['field']] ?? null;
                 $performed     = ($wval === 1 || $wval === '1');
                 $not_performed = ($wval === 0 || $wval === '0');
-                $wdesc = trim($rt[$wv['field'].'_desc'] ?? '') ?: $wv['default_desc'];
+                $wdesc = trim($rt[$wv['field'].'_desc'] ?? '') ?: ($wv['default_desc'] ?? $wv['desc'] ?? '');
             ?>
             <tr>
                 <td style="font-size:9pt"><?= htmlspecialchars($wv['name']) ?></td>
@@ -535,13 +535,14 @@ if (show_subpage('2', $show_all, $show_pg)):
         <tbody>
             <?php foreach ($conduct_items as $ci):
                 $cval = isset($rt[$ci['field']]) ? (int)$rt[$ci['field']] : null;
+                $cdesc = trim($rt[$ci['field'].'_desc'] ?? '') ?: $ci['desc'];
             ?>
             <tr>
                 <td style="font-size:9pt"><?= htmlspecialchars($ci['name']) ?></td>
                 <?php for ($s = 1; $s <= 6; $s++): ?>
                 <td style="text-align:center;font-size:11pt"><?= ($cval !== null && $cval === $s) ? '✓' : '' ?></td>
                 <?php endfor; ?>
-                <td style="font-size:8.5pt"><?= htmlspecialchars($ci['desc']) ?></td>
+                <td style="font-size:8.5pt"><?= htmlspecialchars($cdesc) ?></td>
             </tr>
             <?php endforeach; ?>
         </tbody>
@@ -680,37 +681,41 @@ if (show_subpage('3', $show_all, $show_pg)):
     <table style="width:100%;border-collapse:collapse;font-size:9.5pt;margin-top:4px">
         <tr>
             <!-- Orang tua kiri -->
-            <td style="width:33%;vertical-align:top;text-align:center;padding:0 6px">
+            <td style="width:50%;vertical-align:top;text-align:center;padding:0 20px">
+                <div style="margin-bottom:2px">&nbsp;</div>
                 <div style="color:#1a56db;font-style:italic;font-weight:600;margin-bottom:2px">Parent's Signature</div>
-                <div style="min-height:60px;border-bottom:1px solid #000;width:80%;margin:0 auto"></div>
-                <div style="margin-top:3px;font-size:8.5pt">(............................................)</div>
+                <div style="min-height:50px;display:flex;align-items:center;justify-content:center"></div>
+                <div style="border-top:1px solid #000;width:80%;margin:0 auto;padding-top:2px;font-weight:700">
+                    &nbsp;
+                </div>
             </td>
-            <!-- Tanggal + Wali Kelas tengah -->
-            <td style="width:34%;vertical-align:top;text-align:center;padding:0 6px">
+            <!-- Tanggal + Wali Kelas kanan -->
+            <td style="width:50%;vertical-align:top;text-align:center;padding:0 20px">
                 <div style="margin-bottom:2px"><?= htmlspecialchars($tgl_cetak) ?></div>
                 <div style="color:#1a56db;font-weight:600">Homeroom Teacher</div>
-                <div style="min-height:60px;display:flex;align-items:center;justify-content:center">
+                <div style="min-height:50px;display:flex;align-items:center;justify-content:center">
                     <?php if ($wali_kelas && !empty($wali_kelas['tanda_tangan'])): ?>
-                    <img src="<?= UPLOAD_URL . htmlspecialchars($wali_kelas['tanda_tangan']) ?>" alt="TTD" style="max-height:60px;max-width:110px">
+                    <img src="<?= UPLOAD_URL . htmlspecialchars($wali_kelas['tanda_tangan']) ?>" alt="TTD" style="max-height:50px;max-width:110px">
                     <?php endif; ?>
                 </div>
-                <div style="border-top:1px solid #000;padding-top:2px;font-weight:700">
+                <div style="border-top:1px solid #000;width:80%;margin:0 auto;padding-top:2px;font-weight:700">
                     <?= htmlspecialchars($wali_kelas['nama_lengkap'] ?? '') ?>
                 </div>
                 <?php if (!empty($wali_kelas['nip'])): ?>
                 <div style="font-size:8.5pt">NIP. <?= htmlspecialchars($wali_kelas['nip']) ?></div>
                 <?php endif; ?>
             </td>
-            <!-- Kepala Sekolah kanan -->
-            <td style="width:33%;vertical-align:top;text-align:center;padding:0 6px">
-                <div style="margin-bottom:2px">&nbsp;</div>
+        </tr>
+        <tr>
+            <!-- Kepala Sekolah bawah (centered) -->
+            <td colspan="2" style="vertical-align:top;text-align:center;padding-top:14px">
                 <div style="color:#1a56db;font-weight:600">Principal</div>
-                <div style="min-height:60px;display:flex;align-items:center;justify-content:center">
+                <div style="min-height:50px;display:flex;align-items:center;justify-content:center">
                     <?php if ($kepsek && !empty($kepsek['tanda_tangan'])): ?>
-                    <img src="<?= UPLOAD_URL . htmlspecialchars($kepsek['tanda_tangan']) ?>" alt="TTD" style="max-height:60px;max-width:110px">
+                    <img src="<?= UPLOAD_URL . htmlspecialchars($kepsek['tanda_tangan']) ?>" alt="TTD" style="max-height:50px;max-width:110px">
                     <?php endif; ?>
                 </div>
-                <div style="border-top:1px solid #000;padding-top:2px;font-weight:700">
+                <div style="border-top:1px solid #000;width:35%;margin:0 auto;padding-top:2px;font-weight:700">
                     <?= htmlspecialchars($kepsek['nama_lengkap'] ?? '') ?>
                 </div>
                 <?php if (!empty($kepsek['nip'])): ?>

@@ -149,6 +149,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
         ':pc_respect'         => ($_POST['pc_respect']         ?? '') !== '' ? (int)$_POST['pc_respect']         : null,
         ':pc_cleanliness'     => ($_POST['pc_cleanliness']     ?? '') !== '' ? (int)$_POST['pc_cleanliness']     : null,
         ':pc_social_skill'    => ($_POST['pc_social_skill']    ?? '') !== '' ? (int)$_POST['pc_social_skill']    : null,
+        ':pc_academic_effort_desc' => trim($_POST['pc_academic_effort_desc'] ?? '') ?: null,
+        ':pc_participation_desc'   => trim($_POST['pc_participation_desc']   ?? '') ?: null,
+        ':pc_respect_desc'         => trim($_POST['pc_respect_desc']         ?? '') ?: null,
+        ':pc_cleanliness_desc'     => trim($_POST['pc_cleanliness_desc']     ?? '') ?: null,
+        ':pc_social_skill_desc'    => trim($_POST['pc_social_skill_desc']    ?? '') ?: null,
         ':att_absent'   => (int)($_POST['att_days_absent']  ?? 0),
         ':att_present'  => (int)($_POST['att_days_present'] ?? 0),
         ':att_total'    => (int)($_POST['att_total_days']   ?? 0),
@@ -165,6 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
              w_tawazuth_desc, w_tawazun_desc, w_itidal_desc, w_tasamuh_desc, w_musawah_desc,
              w_syura_desc, w_ishlah_desc, w_aulawiyah_desc, w_tathawwur_desc, w_tahadhdur_desc,
              pc_academic_effort, pc_participation, pc_respect, pc_cleanliness, pc_social_skill,
+             pc_academic_effort_desc, pc_participation_desc, pc_respect_desc, pc_cleanliness_desc, pc_social_skill_desc,
              att_days_absent, att_days_present, att_total_days,
              catatan_wali, catatan_boarding, updated_by)
          VALUES
@@ -174,6 +180,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
              :w_tawazuth_desc,:w_tawazun_desc,:w_itidal_desc,:w_tasamuh_desc,:w_musawah_desc,
              :w_syura_desc,:w_ishlah_desc,:w_aulawiyah_desc,:w_tathawwur_desc,:w_tahadhdur_desc,
              :pc_academic_effort,:pc_participation,:pc_respect,:pc_cleanliness,:pc_social_skill,
+             :pc_academic_effort_desc,:pc_participation_desc,:pc_respect_desc,:pc_cleanliness_desc,:pc_social_skill_desc,
              :att_absent,:att_present,:att_total,
              :catatan_wali,:catatan_boarding,:by)
          ON DUPLICATE KEY UPDATE
@@ -189,6 +196,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
              pc_academic_effort=VALUES(pc_academic_effort), pc_participation=VALUES(pc_participation),
              pc_respect=VALUES(pc_respect), pc_cleanliness=VALUES(pc_cleanliness),
              pc_social_skill=VALUES(pc_social_skill),
+             pc_academic_effort_desc=VALUES(pc_academic_effort_desc), pc_participation_desc=VALUES(pc_participation_desc),
+             pc_respect_desc=VALUES(pc_respect_desc), pc_cleanliness_desc=VALUES(pc_cleanliness_desc),
+             pc_social_skill_desc=VALUES(pc_social_skill_desc),
              att_days_absent=VALUES(att_days_absent), att_days_present=VALUES(att_days_present),
              att_total_days=VALUES(att_total_days),
              catatan_wali=VALUES(catatan_wali), catatan_boarding=VALUES(catatan_boarding),
@@ -331,7 +341,7 @@ $saved_uid = (int)($_GET['saved'] ?? 0);
 
 <!-- ── Modal Input ── -->
 <div id="modalTermInput" style="display:none;position:fixed;inset:0;z-index:1050;background:rgba(0,0,0,.5);overflow-y:auto">
-    <div style="background:#fff;border-radius:16px;max-width:680px;margin:40px auto;padding:0;box-shadow:0 8px 40px rgba(0,0,0,.2)">
+    <div style="background:#fff;border-radius:16px;max-width:900px;margin:40px auto;padding:0;box-shadow:0 8px 40px rgba(0,0,0,.2)">
         <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid #e5e7eb">
             <div>
                 <div style="font-weight:700;font-size:1rem" id="modalTermTitle">Input Term Data</div>
@@ -355,7 +365,7 @@ $saved_uid = (int)($_GET['saved'] ?? 0);
                 <table style="width:100%;border-collapse:collapse;font-size:.85rem;margin-bottom:16px">
                     <thead>
                         <tr>
-                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff;font-weight:600;width:30%">Value</th>
+                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff;font-weight:600;width:28%">Value</th>
                             <th style="padding:4px 8px;background:#1f3864;color:#fff;width:72px;text-align:center">Performed</th>
                             <th style="padding:4px 8px;background:#1f3864;color:#fff;width:84px;text-align:center">Not<br>Performed</th>
                             <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff">Description</th>
@@ -388,10 +398,11 @@ $saved_uid = (int)($_GET['saved'] ?? 0);
                 <table style="width:100%;border-collapse:collapse;font-size:.85rem;margin-bottom:16px">
                     <thead>
                         <tr>
-                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff">Item</th>
+                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff;width:28%">Item</th>
                             <?php for ($s=1;$s<=6;$s++): ?>
-                            <th style="padding:4px 8px;background:#1f3864;color:#fff;text-align:center;width:36px"><?= $s ?></th>
+                            <th style="padding:4px 8px;background:#1f3864;color:#fff;text-align:center;width:32px"><?= $s ?></th>
                             <?php endfor; ?>
+                            <th style="text-align:left;padding:4px 8px;background:#1f3864;color:#fff">Description</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -400,9 +411,14 @@ $saved_uid = (int)($_GET['saved'] ?? 0);
                             <td style="padding:5px 8px;border-bottom:1px solid #f0f0f0"><?= htmlspecialchars($cl) ?></td>
                             <?php for ($s=1;$s<=6;$s++): ?>
                             <td style="text-align:center;border-bottom:1px solid #f0f0f0">
-                                <input type="radio" name="<?= $cf ?>" value="<?= $s ?>" class="pc-radio-<?= $cf ?>">
+                                <input type="radio" name="<?= $cf ?>" value="<?= $s ?>" id="<?= $cf ?>_<?= $s ?>_m" class="pc-radio-<?= $cf ?>">
                             </td>
                             <?php endfor; ?>
+                            <td style="padding:4px 6px;border-bottom:1px solid #f0f0f0">
+                                <textarea name="<?= $cf ?>_desc" id="<?= $cf ?>_desc_m" rows="2"
+                                    style="width:100%;font-size:.8rem;border:1px solid #d1d5db;border-radius:6px;padding:4px 6px;resize:vertical;font-family:inherit"
+                                    placeholder="Description…"></textarea>
+                            </td>
                         </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -473,14 +489,16 @@ function openTermModal(data) {
         if (descEl) descEl.value = ex[f + '_desc'] || '';
     });
 
-    // Conduct radios
+    // Conduct radios + descriptions
     conductFields.forEach(function(f) {
         var val = ex[f];
         document.querySelectorAll('.pc-radio-' + f).forEach(function(r) { r.checked = false; });
         if (val) {
-            var el = document.querySelector('.pc-radio-' + f + '[value="' + parseInt(val) + '"]');
+            var el = document.getElementById(f + '_' + parseInt(val) + '_m');
             if (el) el.checked = true;
         }
+        var descEl = document.getElementById(f + '_desc_m');
+        if (descEl) descEl.value = ex[f + '_desc'] || '';
     });
 
     // Attendance

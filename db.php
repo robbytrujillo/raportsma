@@ -571,6 +571,17 @@ function run_auto_migrations(): void {
         }
     } catch (\Throwable $e) { error_log('Migration v25 raport_term w_desc: '.$e->getMessage()); }
 
+    // v26: tambah kolom pc_*_desc TEXT di raport_term untuk deskripsi performance & conduct per siswa
+    try {
+        $rt_cols = array_column($pdo->query("SHOW COLUMNS FROM raport_term")->fetchAll(PDO::FETCH_ASSOC), 'Field');
+        $pcdesc_cols = ['pc_academic_effort_desc','pc_participation_desc','pc_respect_desc','pc_cleanliness_desc','pc_social_skill_desc'];
+        foreach ($pcdesc_cols as $col) {
+            if (!in_array($col, $rt_cols)) {
+                $pdo->exec("ALTER TABLE raport_term ADD COLUMN `$col` TEXT DEFAULT NULL");
+            }
+        }
+    } catch (\Throwable $e) { error_log('Migration v26 raport_term pc_desc: '.$e->getMessage()); }
+
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();
     if ($cnt === 0) {
