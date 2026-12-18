@@ -42,7 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $bidang_studi = trim($_POST['bidang_studi'] ?? '');
         $unit_val     = in_array($_POST['unit'] ?? '', ['putra','putri','campuran']) ? $_POST['unit'] : 'campuran';
         $password     = $_POST['password'] ?? '';
-        $role_val     = ($status === 'wali_kelas') ? 'wali_kelas' : 'guru';
+        $role_val     = ($status === 'wali_asrama') ? 'wali_asrama' : (($status === 'wali_kelas') ? 'wali_kelas' : 'guru');
 
         if (!$nama)     $errors[] = 'Nama lengkap wajib diisi.';
         if (!$username) $errors[] = 'Username wajib diisi.';
@@ -157,6 +157,7 @@ $dg = $guru_data ?? [];
                         <select name="status" class="form-control" id="guruStatus" onchange="toggleKoorInfo()">
                             <option value="guru"        <?= ($dg['status']??'guru')==='guru'?'selected':'' ?>>Guru Mapel</option>
                             <option value="wali_kelas"  <?= ($dg['status']??'')==='wali_kelas'?'selected':'' ?>>Wali Kelas</option>
+                            <option value="wali_asrama" <?= ($dg['status']??'')==='wali_asrama'?'selected':'' ?>>Wali Asrama / Musyrif</option>
                             <option value="koordinator" <?= ($dg['status']??'')==='koordinator'?'selected':'' ?>>Koordinator Ekstrakurikuler</option>
                         </select>
                         <div id="infoKoorEskul" style="margin-top:7px;padding:8px 12px;background:#ecfeff;border:1px solid #a5f3fc;border-radius:8px;font-size:.78rem;color:#0e7490;display:<?= ($dg['status']??'')==='koordinator'?'block':'none' ?>">

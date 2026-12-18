@@ -644,7 +644,7 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       </div>
       <div class="hidden sm:block text-right">
         <div class="text-sm font-semibold text-gray-800 leading-tight"><?= e($user['nama_lengkap']) ?></div>
-        <?php $_rl2 = ['siswa'=>'Murid','super_admin'=>'Super Admin','admin'=>'Admin','kepala_sekolah'=>'Kepala Sekolah','wali_kelas'=>'Wali Kelas','guru'=>'Guru']; ?>
+        <?php $_rl2 = ['siswa'=>'Murid','super_admin'=>'Super Admin','admin'=>'Admin','kepala_sekolah'=>'Kepala Sekolah','wali_kelas'=>'Wali Kelas','guru'=>'Guru','wali_asrama'=>'Wali Asrama']; ?>
         <div class="text-xs text-orange-500 capitalize font-medium"><?= e($_rl2[$role] ?? str_replace('_',' ', $role)) ?></div>
       </div>
       <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"

@@ -582,6 +582,18 @@ function run_auto_migrations(): void {
         }
     } catch (\Throwable $e) { error_log('Migration v26 raport_term pc_desc: '.$e->getMessage()); }
 
+    // v27: tambah role 'wali_asrama' ke users.role dan kolom wali_asrama_id ke kelas
+    try {
+        $pdo->exec("ALTER TABLE users MODIFY COLUMN role ENUM('admin','wali_kelas','guru','siswa','kepala_sekolah','super_admin','wali_asrama') NOT NULL DEFAULT 'siswa'");
+    } catch (\Throwable $e) { error_log('Migration v27 users.role: '.$e->getMessage()); }
+
+    try {
+        $kelas_cols = array_column($pdo->query("SHOW COLUMNS FROM kelas")->fetchAll(PDO::FETCH_ASSOC), 'Field');
+        if (!in_array('wali_asrama_id', $kelas_cols)) {
+            $pdo->exec("ALTER TABLE kelas ADD COLUMN wali_asrama_id INT DEFAULT NULL AFTER wali_kelas_id");
+        }
+    } catch (\Throwable $e) { error_log('Migration v27 kelas.wali_asrama_id: '.$e->getMessage()); }
+
     // v6: seed data awal jenis_raport jika masih kosong
     $cnt = (int)$pdo->query('SELECT COUNT(*) FROM jenis_raport')->fetchColumn();
     if ($cnt === 0) {

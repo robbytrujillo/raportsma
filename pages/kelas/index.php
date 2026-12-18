@@ -62,18 +62,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $nama   = trim($_POST['nama_kelas'] ?? '');
         $tingkat= trim($_POST['tingkat'] ?? '');
         $wali   = ($_POST['wali_kelas_id'] ?? '') ?: null;
+        $asrama = ($_POST['wali_asrama_id'] ?? '') ?: null;
         $ta_id  = (int)($_POST['tahun_ajaran_id'] ?? 0);
         $kid    = (int)($_POST['id'] ?? 0);
         $unit   = in_array($_POST['unit'] ?? '', ['putra','putri','campuran']) ? $_POST['unit'] : 'campuran';
 
         if ($nama && $tingkat && $ta_id) {
             if ($kid) {
-                db_execute('UPDATE kelas SET nama_kelas=:n, tingkat=:t, wali_kelas_id=:w, tahun_ajaran_id=:ta, unit=:u WHERE id=:id',
-                    [':n'=>$nama,':t'=>$tingkat,':w'=>$wali,':ta'=>$ta_id,':u'=>$unit,':id'=>$kid]);
+                db_execute('UPDATE kelas SET nama_kelas=:n, tingkat=:t, wali_kelas_id=:w, wali_asrama_id=:a, tahun_ajaran_id=:ta, unit=:u WHERE id=:id',
+                    [':n'=>$nama,':t'=>$tingkat,':w'=>$wali,':a'=>$asrama,':ta'=>$ta_id,':u'=>$unit,':id'=>$kid]);
                 flash('success','Kelas berhasil diperbarui.');
             } else {
-                db_execute('INSERT INTO kelas (nama_kelas, tingkat, wali_kelas_id, tahun_ajaran_id, unit) VALUES (:n,:t,:w,:ta,:u)',
-                    [':n'=>$nama,':t'=>$tingkat,':w'=>$wali,':ta'=>$ta_id,':u'=>$unit]);
+                db_execute('INSERT INTO kelas (nama_kelas, tingkat, wali_kelas_id, wali_asrama_id, tahun_ajaran_id, unit) VALUES (:n,:t,:w,:a,:ta,:u)',
+                    [':n'=>$nama,':t'=>$tingkat,':w'=>$wali,':a'=>$asrama,':ta'=>$ta_id,':u'=>$unit]);
                 flash('success','Kelas berhasil ditambahkan.');
             }
         } else {
@@ -120,12 +121,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($exist) { $lewat_count++; continue; }
 
             db_execute(
-                'INSERT INTO kelas (nama_kelas, tingkat, wali_kelas_id, tahun_ajaran_id, unit)
-                 VALUES (:n, :t, :w, :ta, :u)',
+                'INSERT INTO kelas (nama_kelas, tingkat, wali_kelas_id, wali_asrama_id, tahun_ajaran_id, unit)
+                 VALUES (:n, :t, :w, :a, :ta, :u)',
                 [
                     ':n'  => $k['nama_kelas'],
                     ':t'  => $k['tingkat'],
                     ':w'  => $k['wali_kelas_id'],
+                    ':a'  => $k['wali_asrama_id'],
                     ':ta' => $ta_tujuan,
                     ':u'  => $k['unit'] ?? 'campuran',
                 ]
@@ -145,9 +147,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Ambil daftar tahun ajaran dan guru yang bisa jadi wali kelas
-$ta_list    = db_query('SELECT * FROM tahun_ajaran ORDER BY id DESC');
-$wali_list  = db_query("SELECT u.id, u.nama_lengkap FROM users u WHERE u.role IN ('wali_kelas','guru') ORDER BY u.nama_lengkap");
+// Ambil daftar tahun ajaran dan guru yang bisa jadi wali kelas / wali asrama
+$ta_list          = db_query('SELECT * FROM tahun_ajaran ORDER BY id DESC');
+$wali_list        = db_query("SELECT u.id, u.nama_lengkap FROM users u WHERE u.role IN ('wali_kelas','guru') ORDER BY u.nama_lengkap");
+$wali_asrama_list = db_query("SELECT u.id, u.nama_lengkap FROM users u WHERE u.role IN ('wali_asrama','guru') ORDER BY u.nama_lengkap");
 $ta_aktif   = db_row('SELECT * FROM tahun_ajaran WHERE is_aktif = 1 LIMIT 1');
 $ta_filter  = (int)($_GET['ta'] ?? ($ta_aktif['id'] ?? 0));
 
@@ -169,9 +172,10 @@ if ($page_n > $pages) $page_n = $pages;
 $offset = ($page_n - 1) * $per;
 
 $kelas_list = db_query(
-    "SELECT k.*, u.nama_lengkap as nama_wali, ta.nama as ta_nama, ta.semester
+    "SELECT k.*, u.nama_lengkap as nama_wali, u2.nama_lengkap as nama_asrama, ta.nama as ta_nama, ta.semester
      FROM kelas k
      LEFT JOIN users u ON u.id = k.wali_kelas_id
+     LEFT JOIN users u2 ON u2.id = k.wali_asrama_id
      LEFT JOIN tahun_ajaran ta ON ta.id = k.tahun_ajaran_id
      WHERE k.tahun_ajaran_id = :ta {$_unit_sql} ORDER BY k.tingkat, k.nama_kelas
      LIMIT $per OFFSET $offset",
@@ -257,6 +261,7 @@ $qstr_k = http_build_query(['page'=>'kelas','ta'=>$ta_filter,'per'=>$per]);
                         <th>Tingkat</th>
                         <th>Unit</th>
                         <th>Wali Kelas</th>
+                        <th>Wali Asrama</th>
                         <th>Tahun Ajaran</th>
                         <th>Aksi</th>
                     </tr>
@@ -282,6 +287,7 @@ $qstr_k = http_build_query(['page'=>'kelas','ta'=>$ta_filter,'per'=>$per]);
                         <td><span class="badge badge-blue"><?= e($k['tingkat']) ?></span></td>
                         <td><span class="badge <?= $unit_badge[1] ?>"><?= $unit_badge[0] ?></span></td>
                         <td><?= e($k['nama_wali'] ?: '-') ?></td>
+                        <td><?= e($k['nama_asrama'] ?: '-') ?></td>
                         <td class="text-gray-500 text-sm"><?= e($k['ta_nama']) ?> Sem.<?= $k['semester'] ?></td>
                         <td>
                             <div class="flex gap-1">
@@ -379,6 +385,15 @@ $qstr_k = http_build_query(['page'=>'kelas','ta'=>$ta_filter,'per'=>$per]);
                     </select>
                 </div>
                 <div class="form-group">
+                    <label class="form-label">Wali Asrama / Musyrif</label>
+                    <select name="wali_asrama_id" id="kelasAsrama" class="form-control">
+                        <option value="">-- Pilih Wali Asrama --</option>
+                        <?php foreach ($wali_asrama_list as $wa): ?>
+                        <option value="<?= $wa['id'] ?>"><?= e($wa['nama_lengkap']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label class="form-label">Tahun Ajaran <span class="text-red-500">*</span></label>
                     <select name="tahun_ajaran_id" id="kelasTa" class="form-control" required>
                         <?php foreach ($ta_list as $ta): ?>
@@ -406,6 +421,7 @@ function editKelas(data) {
     document.getElementById('kelasTingkat').value = data.tingkat;
     document.getElementById('kelasUnit').value = data.unit || 'campuran';
     document.getElementById('kelasWali').value = data.wali_kelas_id || '';
+    document.getElementById('kelasAsrama').value = data.wali_asrama_id || '';
     document.getElementById('kelasTa').value = data.tahun_ajaran_id;
     Modal.open('modalKelas');
 }

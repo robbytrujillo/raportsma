@@ -6,7 +6,7 @@
  *
  * URL: ?page=raport.term_input&ta=X&kelas=X&term=1
  */
-require_role(['super_admin','admin','wali_kelas','guru']);
+require_role(['super_admin','admin','wali_kelas','guru','wali_asrama']);
 
 $user     = current_user();
 $role     = $user['role'];
@@ -44,6 +44,12 @@ if (in_array($role, ['super_admin','admin'])) {
     // wali_kelas: hanya kelas Global yang dia pegang
     $kelas_list = db_query(
         "SELECT k.* FROM kelas k WHERE k.wali_kelas_id=:uid AND k.tahun_ajaran_id=:ta AND k.nama_kelas LIKE '%Global%' {$_unit_sql} ORDER BY k.nama_kelas",
+        [':uid'=>$user['id'],':ta'=>$ta_id]
+    );
+} elseif ($role === 'wali_asrama') {
+    // wali_asrama: hanya kelas Global yang dia asuh
+    $kelas_list = db_query(
+        "SELECT k.* FROM kelas k WHERE k.wali_asrama_id=:uid AND k.tahun_ajaran_id=:ta AND k.nama_kelas LIKE '%Global%' {$_unit_sql} ORDER BY k.nama_kelas",
         [':uid'=>$user['id'],':ta'=>$ta_id]
     );
 } else {
@@ -111,6 +117,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     if ($role === 'wali_kelas') {
         $wali_check = db_row('SELECT id FROM kelas WHERE id=:id AND wali_kelas_id=:uid', [':id'=>$p_kelas,':uid'=>$user['id']]);
         if (!$wali_check) { flash('error','Akses ditolak.'); header('Location: /raport.term_input?ta='.$p_ta.'&kelas='.$p_kelas.'&term='.$p_term); exit; }
+    } elseif ($role === 'wali_asrama') {
+        $asrama_check = db_row('SELECT id FROM kelas WHERE id=:id AND wali_asrama_id=:uid', [':id'=>$p_kelas,':uid'=>$user['id']]);
+        if (!$asrama_check) { flash('error','Akses ditolak.'); header('Location: /raport.term_input?ta='.$p_ta.'&kelas='.$p_kelas.'&term='.$p_term); exit; }
     } elseif ($role === 'guru') {
         $guru_check = db_row(
             'SELECT gmk.id FROM guru_mapel_kelas gmk WHERE gmk.kelas_id=:id AND gmk.guru_user_id=:uid LIMIT 1',

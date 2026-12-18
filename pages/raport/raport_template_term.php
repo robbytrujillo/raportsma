@@ -603,8 +603,12 @@ if (show_subpage('3', $show_all, $show_pg)):
     </table>
 
     <!-- ── Boarding Guardian's Comment ── -->
-    <div style="font-weight:700;font-size:10pt;margin:4px 0 2px">Boarding Guardian's Comment</div>
     <table style="width:100%;border-collapse:collapse;margin-bottom:10px">
+        <tr>
+            <th style="background:#1f3864;color:#ffffff;border:1px solid #000;padding:4px 8px;font-size:10pt;text-align:center;font-weight:700">
+                Boarding Guardian's Comment
+            </th>
+        </tr>
         <tr>
             <td style="border:1px solid #000;padding:8px 10px;min-height:60px;vertical-align:top;line-height:1.6;text-align:justify;font-size:9.5pt">
                 <?= $catatan_boarding ? htmlspecialchars($catatan_boarding) : '<em style="color:#aaa">Belum diisi / Not yet filled</em>' ?>
@@ -613,24 +617,32 @@ if (show_subpage('3', $show_all, $show_pg)):
     </table>
 
     <!-- ── Attendance ── -->
-    <div style="font-size:9.5pt;margin-bottom:10px">
-        <strong>Attendance:</strong>
-        &nbsp;&nbsp;
-        Days Absent: <strong><?= $att_absent ?: '—' ?></strong>
-        &nbsp; of &nbsp;
-        Days: <strong><?= $att_total ?: '—' ?></strong>
-        &nbsp;&nbsp;|&nbsp;&nbsp;
-        Days Present: <strong><?= $att_present ?: '—' ?></strong>/<?= $att_total ?: '—' ?> Days
-    </div>
+    <table style="width:100%;border-collapse:collapse;margin-bottom:10px">
+        <tr>
+            <td style="border:1px solid #000;background:#b0b0b0;padding:4px 10px;font-weight:700;font-size:9.5pt;width:25%">Attendance:</td>
+            <td style="border:1px solid #000;background:#b0b0b0;padding:4px 10px;font-weight:700;font-size:9.5pt;text-align:center;width:40%">
+                Days Absent <?= $att_absent > 0 ? "<strong>{$att_absent}</strong>" : '' ?> &nbsp;&nbsp; of Days
+            </td>
+            <td style="border:1px solid #000;background:#b0b0b0;padding:4px 10px;font-weight:700;font-size:9.5pt;text-align:center;width:35%">
+                Days Present: &nbsp;&nbsp; <?= $att_present ?>/ <?= $att_total ?> of Days
+            </td>
+        </tr>
+    </table>
 
     <!-- ── GRADING RUBRIC ── -->
     <div class="term-section-hdr" style="margin-bottom:0">GRADING RUBRIC</div>
     <table class="term-tbl" style="margin-bottom:10px">
+        <colgroup>
+            <col style="width:15%">
+            <col style="width:9%">
+            <col style="width:11%">
+            <col>
+        </colgroup>
         <thead>
             <tr>
-                <th class="term-th-blue" style="width:36px">Level of Achievement</th>
-                <th class="term-th-blue" style="width:36px">Grade</th>
-                <th class="term-th-blue" style="width:46px">Mark</th>
+                <th class="term-th-blue">Level of Achievement</th>
+                <th class="term-th-blue">Grade</th>
+                <th class="term-th-blue">Mark</th>
                 <th class="term-th-blue">Description</th>
             </tr>
         </thead>
@@ -684,10 +696,8 @@ if (show_subpage('3', $show_all, $show_pg)):
             <td style="width:50%;vertical-align:top;text-align:center;padding:0 20px">
                 <div style="margin-bottom:2px">&nbsp;</div>
                 <div style="color:#1a56db;font-style:italic;font-weight:600;margin-bottom:2px">Parent's Signature</div>
-                <div style="min-height:50px;display:flex;align-items:center;justify-content:center"></div>
-                <div style="border-top:1px solid #000;width:80%;margin:0 auto;padding-top:2px;font-weight:700">
-                    &nbsp;
-                </div>
+                <div style="min-height:50px"></div>
+                <div style="margin-top:2px;font-size:8.5pt">(............................................)</div>
             </td>
             <!-- Tanggal + Wali Kelas kanan -->
             <td style="width:50%;vertical-align:top;text-align:center;padding:0 20px">
@@ -698,7 +708,7 @@ if (show_subpage('3', $show_all, $show_pg)):
                     <img src="<?= UPLOAD_URL . htmlspecialchars($wali_kelas['tanda_tangan']) ?>" alt="TTD" style="max-height:50px;max-width:110px">
                     <?php endif; ?>
                 </div>
-                <div style="border-top:1px solid #000;width:80%;margin:0 auto;padding-top:2px;font-weight:700">
+                <div style="padding-top:2px;font-weight:700">
                     <?= htmlspecialchars($wali_kelas['nama_lengkap'] ?? '') ?>
                 </div>
                 <?php if (!empty($wali_kelas['nip'])): ?>
@@ -715,7 +725,7 @@ if (show_subpage('3', $show_all, $show_pg)):
                     <img src="<?= UPLOAD_URL . htmlspecialchars($kepsek['tanda_tangan']) ?>" alt="TTD" style="max-height:50px;max-width:110px">
                     <?php endif; ?>
                 </div>
-                <div style="border-top:1px solid #000;width:35%;margin:0 auto;padding-top:2px;font-weight:700">
+                <div style="padding-top:2px;font-weight:700">
                     <?= htmlspecialchars($kepsek['nama_lengkap'] ?? '') ?>
                 </div>
                 <?php if (!empty($kepsek['nip'])): ?>
