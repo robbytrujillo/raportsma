@@ -120,6 +120,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     } elseif ($role === 'wali_asrama') {
         $asrama_check = db_row('SELECT id FROM kelas WHERE id=:id AND wali_asrama_id=:uid', [':id'=>$p_kelas,':uid'=>$user['id']]);
         if (!$asrama_check) { flash('error','Akses ditolak.'); header('Location: /raport.term_input?ta='.$p_ta.'&kelas='.$p_kelas.'&term='.$p_term); exit; }
+
+        $existing_row = db_row(
+            'SELECT id FROM raport_term WHERE siswa_user_id=:uid AND kelas_id=:kid AND tahun_ajaran_id=:ta AND term=:term',
+            [':uid'=>$p_uid, ':kid'=>$p_kelas, ':ta'=>$p_ta, ':term'=>$p_term]
+        );
+        $cb = trim($_POST['catatan_boarding'] ?? '');
+        if ($existing_row) {
+            db_execute('UPDATE raport_term SET catatan_boarding=:cb, updated_by=:by WHERE id=:id', [':cb'=>$cb, ':by'=>$user['id'], ':id'=>$existing_row['id']]);
+        } else {
+            db_execute('INSERT INTO raport_term (siswa_user_id, kelas_id, tahun_ajaran_id, term, catatan_boarding, updated_by) VALUES (:uid,:kid,:ta,:term,:cb,:by)', [':uid'=>$p_uid, ':kid'=>$p_kelas, ':ta'=>$p_ta, ':term'=>$p_term, ':cb'=>$cb, ':by'=>$user['id']]);
+        }
+        flash('success', "Boarding Guardian's Comment berhasil disimpan.");
+        header('Location: /raport.term_input?ta='.$p_ta.'&kelas='.$p_kelas.'&term='.$p_term.'&saved='.$p_uid);
+        exit;
     } elseif ($role === 'guru') {
         $guru_check = db_row(
             'SELECT gmk.id FROM guru_mapel_kelas gmk WHERE gmk.kelas_id=:id AND gmk.guru_user_id=:uid LIMIT 1',
@@ -542,3 +556,15 @@ document.getElementById('modalTermInput').addEventListener('click', function(e) 
     if (e.target === this) closeTermModal();
 });
 </script>
+
+<?php if ($role === 'wali_asrama'): ?>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('input[type="radio"], input[type="number"], textarea:not(#catatanBoarding)').forEach(function(el) {
+        if (el.id !== 'modalSiswaUid' && el.name !== 'ta_id' && el.name !== 'kelas_id' && el.name !== 'term' && el.name !== 'siswa_user_id') {
+            el.disabled = true;
+        }
+    });
+});
+</script>
+<?php endif; ?>

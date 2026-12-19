@@ -99,7 +99,7 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       <span class="sidebar-tooltip">Dashboard</span>
     </a>
 
-    <?php if (in_array($role, ['super_admin','admin','kepala_sekolah','wali_kelas','guru'])): ?>
+    <?php if (in_array($role, ['super_admin','admin','kepala_sekolah','wali_kelas','guru','wali_asrama'])): ?>
     <!-- ═══════════════════════════════════════════
          SECTION AKADEMIK — ditampilkan sesuai role
          ═══════════════════════════════════════════ -->
@@ -184,6 +184,21 @@ foreach (explode(' ', $user['nama_lengkap']) as $word) {
       </svg>
       <span class="sidebar-nav-label">Lihat Nilai Ekstrakurikuler</span>
       <span class="sidebar-tooltip">Lihat Nilai Ekstrakurikuler</span>
+    </a>
+    <?php endif; ?>
+
+    <!-- ── MENU WALI ASRAMA / MUSYRIF ────────────────────────────── -->
+    <?php if ($role === 'wali_asrama'): ?>
+    <div class="sidebar-section-title" style="font-size:.68rem;color:#8b5cf6;margin-top:6px;padding-left:14px;letter-spacing:.05em">
+      WALI ASRAMA
+    </div>
+    <a href="/raport.term_input" data-page="raport.term_input">
+      <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <path d="M3 9h18M3 15h18M12 3v18"/>
+      </svg>
+      <span class="sidebar-nav-label">Input Rapor Term</span>
+      <span class="sidebar-tooltip">Input Rapor Term</span>
     </a>
     <?php endif; ?>
 
