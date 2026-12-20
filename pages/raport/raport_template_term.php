@@ -59,6 +59,39 @@ if (!isset($logo_url)) {
     }
 }
 
+// ── Logo Pearson Edexcel ──────────────────────────────────────────────────
+$pearson_logo_url = '';
+$pearson_candidates = [
+    'logos/edexcel.png', 'logos/Edexcel.png', 'logos/EDEXCEL.PNG', 'logos/edexcel.PNG', 'logos/edexcel.jpg', 'logos/edexcel.webp',
+    'logos/pearson.png', 'logos/Pearson.png', 'logos/pearson_edexcel.png', 'logos/Pearson_Edexcel.png',
+    'edexcel.png', 'Edexcel.png', 'EDEXCEL.PNG', 'edexcel.PNG', 'pearson.png', 'Pearson.png', 'pearson_edexcel.png'
+];
+foreach ($pearson_candidates as $cand) {
+    if (file_exists(UPLOAD_DIR . $cand)) {
+        $pearson_logo_url = UPLOAD_URL . $cand;
+        break;
+    }
+}
+// Fallback scan directory (case-insensitive on Linux cPanel)
+if (!$pearson_logo_url && is_dir(UPLOAD_DIR . 'logos')) {
+    $files_in_logos = scandir(UPLOAD_DIR . 'logos');
+    foreach ($files_in_logos as $fn) {
+        if (stripos($fn, 'edexcel') !== false || stripos($fn, 'pearson') !== false) {
+            $pearson_logo_url = UPLOAD_URL . 'logos/' . $fn;
+            break;
+        }
+    }
+}
+if (!$pearson_logo_url && is_dir(UPLOAD_DIR)) {
+    $files_in_uploads = scandir(UPLOAD_DIR);
+    foreach ($files_in_uploads as $fn) {
+        if (is_file(UPLOAD_DIR . $fn) && (stripos($fn, 'edexcel') !== false || stripos($fn, 'pearson') !== false)) {
+            $pearson_logo_url = UPLOAD_URL . $fn;
+            break;
+        }
+    }
+}
+
 // ── Kriteria nilai ────────────────────────────────────────────────────────
 $krit_a = (float)($sekolah['kriteria_a_min'] ?? 90);
 $krit_b = (float)($sekolah['kriteria_b_min'] ?? 80);
@@ -219,16 +252,16 @@ if (show_subpage('1', $show_all, $show_pg)):
     <!-- ── HEADER SEKOLAH ── -->
     <table style="width:100%;border-bottom:3px solid #000;padding-bottom:8px;margin-bottom:6px">
         <tr>
-            <td style="width:70px;vertical-align:middle;text-align:center">
+            <td style="width:100px;vertical-align:middle;text-align:left">
                 <?php if ($logo_url): ?>
                 <img src="<?= $logo_url ?>" alt="Logo" style="width:60px;height:60px;object-fit:contain">
                 <?php else: ?>
                 <div style="width:60px;height:60px;border:2px solid #333;border-radius:50%;
-                    display:flex;align-items:center;justify-content:center;margin:0 auto;
+                    display:flex;align-items:center;justify-content:center;
                     font-size:8pt;font-weight:700;color:#333;text-align:center">LOGO</div>
                 <?php endif; ?>
             </td>
-            <td style="vertical-align:middle;text-align:center;padding:0 8px">
+            <td style="vertical-align:middle;text-align:center;padding:0 4px">
                 <?php if (!empty($sekolah['nama_yayasan'])): ?>
                 <div style="font-size:10pt;font-weight:600"><?= htmlspecialchars($sekolah['nama_yayasan']) ?></div>
                 <?php endif; ?>
@@ -242,11 +275,22 @@ if (show_subpage('1', $show_all, $show_pg)):
                     <?php if (!empty($sekolah['email'])): ?> | E-mail: <?= htmlspecialchars($sekolah['email']) ?><?php endif; ?>
                 </div>
             </td>
-            <td style="width:80px;vertical-align:middle;text-align:center">
-                <!-- Pearson Edexcel logo area -->
-                <div style="border:1.5px solid #1f3864;border-radius:4px;padding:4px 6px;text-align:center;font-size:7.5pt;font-weight:700;color:#1f3864;line-height:1.3">
-                    Pearson<br>Edexcel
+            <td style="width:100px;vertical-align:middle;text-align:right">
+                <!-- Pearson Edexcel logo -->
+                <?php if ($pearson_logo_url): ?>
+                <img src="<?= $pearson_logo_url ?>" alt="Pearson Edexcel" style="max-width:95px;max-height:45px;object-fit:contain;display:block;margin-left:auto">
+                <?php else: ?>
+                <!-- Vector SVG Fallback (Pearson Edexcel Logo) -->
+                <div style="display:inline-block;text-align:right">
+                    <svg width="95" height="35" viewBox="0 0 280 100" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;margin-left:auto">
+                        <circle cx="45" cy="50" r="42" fill="#008ba0"/>
+                        <path d="M45 22 C32 22 23 30 23 42 C23 46 25 49 28 49 C31 49 33 47 33 44 C33 39 38 32 46 32 C53 32 58 37 58 44 C58 52 48 57 44 65 C43 67 42 70 42 74 C42 76 44 78 46 78 C48 78 50 76 50 74 C51 68 60 62 66 54 C71 47 70 34 62 27 C57 23 51 22 45 22 Z" fill="#ffffff"/>
+                        <circle cx="46" cy="86" r="4.5" fill="#ffffff"/>
+                        <text x="100" y="48" font-family="'Times New Roman', Times, serif" font-size="44" fill="#231f20">Pearson</text>
+                        <text x="100" y="88" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="42" fill="#231f20">Edexcel</text>
+                    </svg>
                 </div>
+                <?php endif; ?>
             </td>
         </tr>
     </table>
@@ -523,13 +567,13 @@ if (show_subpage('2', $show_all, $show_pg)):
         <thead>
             <tr>
                 <th class="term-th-blue" rowspan="2"></th>
-                <th class="term-th-blue" colspan="6"></th>
-                <th class="term-th-blue" rowspan="2">Description</th>
-            </tr>
-            <tr>
                 <?php for ($s = 1; $s <= 6; $s++): ?>
                 <th class="term-th-blue" style="font-size:8.5pt"><?= $s ?></th>
                 <?php endfor; ?>
+                <th class="term-th-blue" rowspan="2">Description</th>
+            </tr>
+            <tr style="display:none">
+                <th colspan="6"></th>
             </tr>
         </thead>
         <tbody>
@@ -548,22 +592,21 @@ if (show_subpage('2', $show_all, $show_pg)):
         </tbody>
     </table>
 
-    <!-- ── DESKRIPSI PER MAPEL ── -->
+    <!-- ── NOTE / COMMENT (FOR EACH STUDENT) PER MAPEL ── -->
     <?php
-    // Semua mapel: diniyah dulu, lalu national, lalu pearson
+    // Semua mapel berurutan: Diniyah, National, Pearson
     $all_desc_mapel = array_merge($nilai_diniyah, $nilai_national, $nilai_pearson);
     $desc_no = 0;
     foreach ($all_desc_mapel as $nv):
-        $desk_all = trim($nv['competency'] ?? '') ?: trim($nv['deskripsi'] ?? '') ?: trim($nv['catatan'] ?? '');
-        if (!$desk_all && $nv['id'] === null) continue; // skip kosong total
         $desc_no++;
+        $desk_all = trim($nv['catatan'] ?? '') ?: trim($nv['competency'] ?? '') ?: trim($nv['deskripsi'] ?? '');
     ?>
     <div style="margin-bottom:8px">
         <div style="background:#1f3864;color:#fff;font-weight:700;padding:3px 8px;font-size:9.5pt">
             <?= $desc_no ?>. <?= htmlspecialchars($nv['nama_mapel'] ?? '') ?>
         </div>
-        <div style="border:1px solid #c0c0c0;border-top:0;padding:6px 10px;font-size:9pt;min-height:36px;line-height:1.6;text-align:justify;color:#1f3864">
-            <?= $desk_all ? htmlspecialchars($desk_all) : '<em style="color:#aaa">—</em>' ?>
+        <div style="border:1px solid #000;border-top:0;padding:6px 10px;font-size:9pt;min-height:36px;line-height:1.6;text-align:justify">
+            <?= $desk_all ? htmlspecialchars($desk_all) : '&nbsp;' ?>
         </div>
     </div>
     <?php endforeach; ?>
@@ -593,8 +636,12 @@ if (show_subpage('3', $show_all, $show_pg)):
     </div>
 
     <!-- ── Homeroom Teacher's Comment ── -->
-    <div style="font-weight:700;font-size:10pt;margin:4px 0 2px">Homeroom Teacher's Comment</div>
     <table style="width:100%;border-collapse:collapse;margin-bottom:10px">
+        <tr>
+            <th style="background:#1f3864;color:#ffffff;border:1px solid #000;padding:4px 8px;font-size:10pt;text-align:center;font-weight:700">
+                Homeroom Teacher's Comment
+            </th>
+        </tr>
         <tr>
             <td style="border:1px solid #000;padding:8px 10px;min-height:60px;vertical-align:top;line-height:1.6;text-align:justify;font-size:9.5pt">
                 <?= $catatan_wali ? htmlspecialchars($catatan_wali) : '<em style="color:#aaa">Belum diisi / Not yet filled</em>' ?>

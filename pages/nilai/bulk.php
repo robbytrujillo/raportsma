@@ -1127,9 +1127,75 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                 </div>
             </div>
 
-            <!-- Ã¢"â‚¬Ã¢"â‚¬ KANAN: Deskripsi Kriteria Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬Ã¢"â‚¬ -->
+            <!-- KANAN: Template Term / Deskripsi Kriteria -->
             <div class="xl:col-span-1">
                 <div class="card" style="position:sticky;top:80px">
+                    <?php if ($jenis === 'term'): ?>
+                    <div class="card-header">
+                        <span class="flex items-center gap-2">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+                                <polyline points="14 2 14 8 20 8" />
+                            </svg>
+                            Template Competency &amp; Note
+                        </span>
+                        <span class="text-xs text-gray-400">Otomatis ke murid</span>
+                    </div>
+                    <div class="card-body" style="padding:12px">
+                        <p class="text-xs text-gray-400 mb-3">
+                            Isi template Competency Achievement dan Note/Comment untuk setiap predikat. Klik terapkan untuk mengisi semua murid dengan predikat yang sesuai.
+                        </p>
+                        <?php
+                        $krit_data = [
+                          'A' => ['label'=>'Predikat A', 'border'=>'#22c55e', 'bg'=>'#f0fdf4'],
+                          'B' => ['label'=>'Predikat B', 'border'=>'#3b82f6', 'bg'=>'#eff6ff'],
+                          'C' => ['label'=>'Predikat C', 'border'=>'#eab308', 'bg'=>'#fefce8'],
+                          'D' => ['label'=>'Predikat D', 'border'=>'#ef4444', 'bg'=>'#fef2f2'],
+                        ];
+                        foreach ($krit_data as $kr => $kd):
+                        ?>
+                        <div style="border-left:3px solid <?= $kd['border'] ?>;background:<?= $kd['bg'] ?>;border-radius:0 8px 8px 0;padding:8px 10px;margin-bottom:8px">
+                            <span class="font-bold text-xs" style="color:<?= $kd['border'] ?>;display:block;margin-bottom:4px"><?= $kd['label'] ?></span>
+                            <label class="text-xs font-semibold text-gray-600 block mb-1">Competency Template</label>
+                            <textarea id="tmplComp_<?= $kr ?>" rows="2" class="form-control text-xs mb-1" style="font-size:.78rem" placeholder="Competency template..."></textarea>
+                            
+                            <label class="text-xs font-semibold text-gray-600 block mb-1">Note Template</label>
+                            <textarea id="tmplCat_<?= $kr ?>" rows="2" class="form-control text-xs mb-1" style="font-size:.78rem" placeholder="Note template..."></textarea>
+                            
+                            <div class="flex gap-1 mt-1">
+                                <button type="button" class="btn btn-sm btn-secondary flex-1 text-xs" style="font-size:.72rem;border-radius:15px;padding:3px 4px"
+                                    onclick="applyTermTemplatePart('<?= $kr ?>', 'comp')">
+                                    Terapkan Competency
+                                </button>
+                                <button type="button" class="btn btn-sm btn-secondary flex-1 text-xs" style="font-size:.72rem;border-radius:15px;padding:3px 4px"
+                                    onclick="applyTermTemplatePart('<?= $kr ?>', 'cat')">
+                                    Terapkan Note
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-secondary w-full text-xs mt-1" style="font-size:.74rem;border-radius:20px"
+                                onclick="applyTermTemplate('<?= $kr ?>')">
+                                Terapkan Keduanya ke <?= $kr ?>
+                            </button>
+                        </div>
+                        <?php endforeach; ?>
+
+                        <!-- Tombol sinkronkan semua template sekaligus -->
+                        <button type="button" class="btn btn-primary w-full mt-2 text-xs"
+                            style="font-size:.8rem; border-radius: 30px" onclick="sinkronSemuaTermTemplate()">
+                            Sinkronkan Semua Competency &amp; Note
+                        </button>
+                        <p class="text-xs text-gray-400 mt-1" style="font-size:.73rem">
+                            Overwrite Competency &amp; Note semua murid dari kolom template sesuai predikat masing-masing.
+                        </p>
+
+                        <div class="mt-2 p-2 rounded-lg bg-gray-50 border border-gray-200 text-xs text-gray-500">
+                            <strong>Kriteria nilai:</strong><br>
+                            A: >=<?= (int)$krit_a ?> &nbsp; B: >=<?= (int)$krit_b ?> &nbsp;
+                            C: >=<?= (int)$krit_c ?> &nbsp; D: &lt;<?= (int)$krit_c ?>
+                        </div>
+                    </div>
+                    <?php else: ?>
                     <div class="card-header">
                         <span class="flex items-center gap-2">
                             <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
@@ -1146,16 +1212,15 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                             Isi deskripsi untuk setiap predikat. Saat simpan, murid akan otomatis mendapat
                             deskripsi sesuai predikatnya (jika deskripsi murid dikosongkan).
                         </p>
-
                         <?php
-            $krit_data = [
-              'A' => ['label'=>'Predikat A', 'range'=>">={$krit_a}", 'color'=>'green', 'border'=>'#22c55e', 'bg'=>'#f0fdf4'],
-              'B' => ['label'=>'Predikat B', 'range'=>">={$krit_b}", 'color'=>'blue',  'border'=>'#3b82f6', 'bg'=>'#eff6ff'],
-              'C' => ['label'=>'Predikat C', 'range'=>">={$krit_c}", 'color'=>'yellow','border'=>'#eab308', 'bg'=>'#fefce8'],
-              'D' => ['label'=>'Predikat D', 'range'=>"<{$krit_c}", 'color'=>'red',   'border'=>'#ef4444', 'bg'=>'#fef2f2'],
-            ];
-            foreach ($krit_data as $kr => $kd):
-            ?>
+                        $krit_data_reg = [
+                          'A' => ['label'=>'Predikat A', 'range'=>">={$krit_a}", 'color'=>'green', 'border'=>'#22c55e', 'bg'=>'#f0fdf4'],
+                          'B' => ['label'=>'Predikat B', 'range'=>">={$krit_b}", 'color'=>'blue',  'border'=>'#3b82f6', 'bg'=>'#eff6ff'],
+                          'C' => ['label'=>'Predikat C', 'range'=>">={$krit_c}", 'color'=>'yellow','border'=>'#eab308', 'bg'=>'#fefce8'],
+                          'D' => ['label'=>'Predikat D', 'range'=>"<{$krit_c}", 'color'=>'red',   'border'=>'#ef4444', 'bg'=>'#fef2f2'],
+                        ];
+                        foreach ($krit_data_reg as $kr => $kd):
+                        ?>
                         <div style="border-left:3px solid <?= $kd['border'] ?>;background:<?= $kd['bg'] ?>;
                         border-radius:0 8px 8px 0;padding:10px 12px;margin-bottom:10px">
                             <div class="flex items-center justify-between mb-1">
@@ -1174,7 +1239,6 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                         </div>
                         <?php endforeach; ?>
 
-                        <!-- Tombol sinkronkan semua deskripsi sekaligus -->
                         <button type="button" class="btn btn-primary w-full mt-1 text-xs"
                             style="font-size:.8rem; border-radius: 30px" onclick="sinkronSemuaDeskripsi()">
                             Sinkronkan Semua Deskripsi
@@ -1189,6 +1253,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                             C: >=<?= (int)$krit_c ?> &nbsp; D: &lt;<?= (int)$krit_c ?>
                         </div>
                     </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
@@ -1620,6 +1685,119 @@ function sinkronSemuaDeskripsi() {
         showToast(` ${count} deskripsi siswa berhasil disinkronkan`, 'success');
     } else {
         alert('Tidak ada deskripsi yang bisa disinkronkan.\nPastikan kolom kanan sudah diisi.');
+    }
+}
+
+/**
+ * Terapkan template Competency & Note ke semua siswa berpredikat tertentu (untuk jenis term)
+ */
+function applyTermTemplate(kr) {
+    const compTmpl = document.getElementById(`tmplComp_${kr}`)?.value || '';
+    const catTmpl = document.getElementById(`tmplCat_${kr}`)?.value || '';
+    
+    if (!compTmpl && !catTmpl) {
+        alert('Isi minimal salah satu template (Competency atau Note) terlebih dahulu.');
+        return;
+    }
+
+    let count = 0;
+    if (typeof REVIEW_SISWA !== 'undefined') {
+        REVIEW_SISWA.forEach(s => {
+            const predEl = document.getElementById(`pred_${s.id}`);
+            if (predEl && predEl.textContent.trim() === kr) {
+                const compArea = document.querySelector(`[name="competency_${s.id}"]`);
+                const catArea = document.querySelector(`[name="catatan_${s.id}"]`);
+                if (compArea && compTmpl) compArea.value = compTmpl;
+                if (catArea && catTmpl) catArea.value = catTmpl;
+                
+                // Tampilkan baris term jika tersembunyi
+                const deskRow = document.getElementById(`deskRow_${s.id}`);
+                if (deskRow) deskRow.style.display = 'table-row';
+                count++;
+            }
+        });
+    }
+    alert(`Template predikat ${kr} berhasil diterapkan ke ${count} siswa.`);
+}
+
+/**
+ * Terapkan hanya bagian tertentu (Competency ATAU Note) ke predikat tertentu
+ */
+function applyTermTemplatePart(kr, part) {
+    const isComp = part === 'comp';
+    const val = (document.getElementById(isComp ? `tmplComp_${kr}` : `tmplCat_${kr}`)?.value || '').trim();
+    if (!val) {
+        alert(`Isi template ${isComp ? 'Competency' : 'Note'} predikat ${kr} terlebih dahulu.`);
+        return;
+    }
+
+    let count = 0;
+    if (typeof REVIEW_SISWA !== 'undefined') {
+        REVIEW_SISWA.forEach(s => {
+            const predEl = document.getElementById(`pred_${s.id}`);
+            if (predEl && predEl.textContent.trim() === kr) {
+                const targetArea = document.querySelector(isComp ? `[name="competency_${s.id}"]` : `[name="catatan_${s.id}"]`);
+                if (targetArea) {
+                    targetArea.value = val;
+                    const deskRow = document.getElementById(`deskRow_${s.id}`);
+                    if (deskRow) deskRow.style.display = 'table-row';
+                    count++;
+                }
+            }
+        });
+    }
+    if (typeof showToast === 'function') {
+        showToast(`Template ${isComp ? 'Competency' : 'Note'} diterapkan ke ${count} siswa predikat ${kr}`, 'success');
+    } else {
+        alert(`Template ${isComp ? 'Competency' : 'Note'} diterapkan ke ${count} siswa predikat ${kr}.`);
+    }
+}
+
+/**
+ * Sinkronkan semua template Term (Competency & Note) untuk semua predikat (A-D) sekaligus
+ */
+function sinkronSemuaTermTemplate() {
+    const tmpls = {
+        A: { comp: (document.getElementById('tmplComp_A')?.value ?? '').trim(), cat: (document.getElementById('tmplCat_A')?.value ?? '').trim() },
+        B: { comp: (document.getElementById('tmplComp_B')?.value ?? '').trim(), cat: (document.getElementById('tmplCat_B')?.value ?? '').trim() },
+        C: { comp: (document.getElementById('tmplComp_C')?.value ?? '').trim(), cat: (document.getElementById('tmplCat_C')?.value ?? '').trim() },
+        D: { comp: (document.getElementById('tmplComp_D')?.value ?? '').trim(), cat: (document.getElementById('tmplCat_D')?.value ?? '').trim() },
+    };
+
+    let count = 0;
+    if (typeof REVIEW_SISWA !== 'undefined') {
+        REVIEW_SISWA.forEach(s => {
+            const predEl = document.getElementById(`pred_${s.id}`);
+            const pred = predEl ? predEl.textContent.trim() : '';
+            if (['A', 'B', 'C', 'D'].includes(pred) && tmpls[pred]) {
+                const compArea = document.querySelector(`[name="competency_${s.id}"]`);
+                const catArea = document.querySelector(`[name="catatan_${s.id}"]`);
+                let updated = false;
+                if (compArea && tmpls[pred].comp !== '') {
+                    compArea.value = tmpls[pred].comp;
+                    updated = true;
+                }
+                if (catArea && tmpls[pred].cat !== '') {
+                    catArea.value = tmpls[pred].cat;
+                    updated = true;
+                }
+                if (updated) {
+                    const deskRow = document.getElementById(`deskRow_${s.id}`);
+                    if (deskRow) deskRow.style.display = 'table-row';
+                    count++;
+                }
+            }
+        });
+    }
+
+    if (count > 0) {
+        if (typeof showToast === 'function') {
+            showToast(`${count} siswa berhasil disinkronkan dari template`, 'success');
+        } else {
+            alert(`${count} siswa berhasil disinkronkan dari template.`);
+        }
+    } else {
+        alert('Tidak ada siswa yang disinkronkan.\nPastikan template sudah diisi dan nilai murid sudah memiliki predikat.');
     }
 }
 
