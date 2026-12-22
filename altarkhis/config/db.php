@@ -1,8 +1,8 @@
-<?php
+﻿<?php
 /**
- * Database Connection for Altarkhis
+ * Database Connection & Auto-Migration for Altarkhis
  * Connects to the same database as Raportku (e.g. db_raport)
- * Uses dedicated altarkhis_ tables for app data, and reads existing siswa/kelas/users tables safely.
+ * Automatically creates altarkhis_ tables if they don't exist yet.
  */
 
 if (!defined('DB_HOST')) {
@@ -31,11 +31,63 @@ class AltarkhisDB {
                 PDO::ATTR_EMULATE_PREPARES   => false,
             ];
             $this->pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+            
+            // Jalankan auto-migration tabel altarkhis secara idempotent
+            $this->runAutoMigrations();
+
         } catch (\PDOException $e) {
             header('Content-Type: application/json');
             echo json_encode(['status' => false, 'message' => 'Database connection failed: ' . $e->getMessage()]);
             exit;
         }
+    }
+
+    private function runAutoMigrations() {
+        // 1. Tabel Periode
+        $this->pdo->exec("
+            CREATE TABLE IF NOT EXISTS `altarkhis_periode` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `nama_kegiatan` VARCHAR(150) NOT NULL,
+                `jenis` ENUM('penjengukan', 'bulanan', 'semester', 'khusus') NOT NULL DEFAULT 'bulanan',
+                `tanggal_mulai` DATE NOT NULL,
+                `tanggal_selesai` DATE NOT NULL,
+                `batas_kembali_jam` TIME NOT NULL DEFAULT '17:00:00',
+                `status` ENUM('aktif', 'ditutup') DEFAULT 'aktif',
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+
+        // 2. Tabel Perizinan
+        $this->pdo->exec("
+            CREATE TABLE IF NOT EXISTS `altarkhis_perizinan` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `siswa_user_id` INT NOT NULL,
+                `periode_id` INT NOT NULL,
+                `penjemput_nama` VARCHAR(100) NOT NULL,
+                `penjemput_hubungan` VARCHAR(50) NOT NULL,
+                `penjemput_telp` VARCHAR(20) NOT NULL,
+                `status` ENUM('pending', 'approved_musyrif', 'approved_kesiswaan', 'rejected', 'completed') DEFAULT 'pending',
+                `catatan_penolakan` TEXT NULL,
+                `qr_token` VARCHAR(255) UNIQUE NOT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (`periode_id`) REFERENCES `altarkhis_periode`(`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+
+        // 3. Tabel Log Gerbang
+        $this->pdo->exec("
+            CREATE TABLE IF NOT EXISTS `altarkhis_log_gerbang` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `perizinan_id` INT NOT NULL,
+                `tipe_scan` ENUM('keluar', 'kembali') NOT NULL,
+                `waktu_scan` DATETIME NOT NULL,
+                `status_kedisiplinan` ENUM('tepat_waktu', 'terlambat') DEFAULT 'tepat_waktu',
+                `security_user_id` INT NOT NULL,
+                `catatan` VARCHAR(255) NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (`perizinan_id`) REFERENCES `altarkhis_perizinan`(`id`) ON DELETE CASCADE
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
     }
 
     public static function getInstance() {

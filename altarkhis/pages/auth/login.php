@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($user && password_verify($password, $user['password'])) {
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['nama_lengkap'] = $user['nama_lengkap'];
+            $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role']; // e.g. siswa, ortu, admin, musyrif, kesiswaan, security
 
             // Redirect berdasarkan role
@@ -29,6 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ../musyrif/approval.php');
             } elseif ($user['role'] === 'security') {
                 header('Location: ../security/scanner.php');
+            } elseif (in_array($user['role'], ['admin', 'super_admin', 'kesiswaan'])) {
+                header('Location: ../kesiswaan/dashboard.php');
             } else {
                 header('Location: ../orangtua/dashboard.php');
             }

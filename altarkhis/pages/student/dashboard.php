@@ -1,24 +1,58 @@
 ﻿<?php
 session_start();
 require_once __DIR__ . '/../../config/db.php';
-$user_id = $_SESSION['user_id'] ?? 1;
+
+// Jika belum login, redirect ke halaman login
+if (!isset($_SESSION['user_id'])) {
+    header('Location: ../auth/login.php');
+    exit;
+}
+
+$user_id = $_SESSION['user_id'];
+$role = $_SESSION['role'] ?? 'siswa';
 $pdo = AltarkhisDB::getInstance();
 
-$stmt = $pdo->prepare("
-    SELECT s.*, c.nama_kelas, u.nama_lengkap, u.username as nisn 
-    FROM siswa s 
-    JOIN users u ON s.user_id = u.id 
-    LEFT JOIN kelas c ON s.kelas_id = c.id 
-    WHERE s.user_id = ?
-");
-$stmt->execute([$user_id]);
-$student = $stmt->fetch() ?: ['nisn' => '20261001', 'nama_lengkap' => 'Ahmad Zaki Al-Fatih', 'nama_kelas' => 'XI IPA 1'];
+$student = null;
+
+// Jika role siswa, ambil data siswa berdasarkan user_id session
+if ($role === 'siswa') {
+    $stmt = $pdo->prepare("
+        SELECT s.*, c.nama_kelas, u.nama_lengkap, u.username as nisn 
+        FROM siswa s 
+        JOIN users u ON s.user_id = u.id 
+        LEFT JOIN kelas c ON s.kelas_id = c.id 
+        WHERE s.user_id = ?
+    ");
+    $stmt->execute([$user_id]);
+    $student = $stmt->fetch();
+}
+
+// Jika bukan siswa (misal admin, kepsek, guru) atau siswa tidak ditemukan di tabel siswa, ambil data siswa pertama di database sebagai sampel nyata
+if (!$student) {
+    $first_stmt = $pdo->query("
+        SELECT s.*, c.nama_kelas, u.nama_lengkap, u.username as nisn 
+        FROM siswa s 
+        JOIN users u ON s.user_id = u.id 
+        LEFT JOIN kelas c ON s.kelas_id = c.id 
+        LIMIT 1
+    ");
+    $student = $first_stmt->fetch();
+}
+
+// Fallback terakhir jika database siswa kosong sama sekali
+if (!$student) {
+    $student = [
+        'nisn' => $_SESSION['username'] ?? '2026001',
+        'nama_lengkap' => $_SESSION['nama_lengkap'] ?? 'Santri IHBS',
+        'nama_kelas' => 'Belum Diatur'
+    ];
+}
 
 $timestamp = time();
 $qr_string = json_encode([
     'nisn' => $student['nisn'],
     'nama' => $student['nama_lengkap'],
-    'kelas' => $student['nama_kelas'] ?? 'XI IPA 1',
+    'kelas' => $student['nama_kelas'] ?? 'Belum ada kelas',
     'timestamp' => $timestamp
 ]);
 ?>
