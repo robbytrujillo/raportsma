@@ -313,6 +313,24 @@ if ($kelas_id) {
     }
 }
 
+// Tentukan apakah kelas yang dipilih adalah kelas global
+$selected_kelas_name = '';
+if ($kelas_id) {
+    foreach ($kelas_list as $kl) {
+        if ((int)$kl['id'] === $kelas_id) {
+            $selected_kelas_name = $kl['nama_kelas'] ?? '';
+            break;
+        }
+    }
+}
+$is_selected_global = stripos($selected_kelas_name, 'global') !== false;
+
+// Jika jenis adalah 'term' tetapi kelas yang dipilih BUKAN kelas global, kembalikan ke 'bulanan'
+if ($jenis === 'term' && (!$kelas_id || !$is_selected_global)) {
+    $jenis = 'bulanan';
+    $bulan = 0;
+}
+
 // Daftar siswa di kelas yang dipilih beserta nilai rata-rata
 $siswa_raport = [];
 if ($kelas_id) {
@@ -525,7 +543,7 @@ $bc_siswa_data = $bc_data['siswa'];
                 </div>
                 <div>
                     <label class="form-label">Kelas</label>
-                    <select name="kelas" class="form-control">
+                    <select name="kelas" class="form-control" onchange="this.form.submit()">
                         <option value="">&mdash; Pilih Kelas &mdash;</option>
                         <?php foreach ($kelas_list as $k): ?>
                         <option value="<?= $k['id'] ?>" <?= $k['id']==$kelas_id?'selected':'' ?>>
@@ -539,7 +557,9 @@ $bc_siswa_data = $bc_data['siswa'];
                         <option value="bulanan"  <?= $jenis==='bulanan'  ?'selected':'' ?>>Bulanan</option>
                         <option value="sts"      <?= $jenis==='sts'      ?'selected':'' ?>>ASTS &mdash; Tengah Semester</option>
                         <option value="semester" <?= $jenis==='semester' ?'selected':'' ?>>Semester (SAS)</option>
+                        <?php if ($is_selected_global): ?>
                         <option value="term"     <?= $jenis==='term'     ?'selected':'' ?>>Term (Global Class)</option>
+                        <?php endif; ?>
                     </select>
                 </div>
                 <?php if (in_array($jenis, ['bulanan','sts'])): ?>
