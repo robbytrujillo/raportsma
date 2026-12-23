@@ -53,6 +53,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && verify_csrf()) {
     // Untuk jenis term, bulan = nomor term (1-4)
     if ($p_jenis === 'term' && $p_bulan && ($p_bulan < 1 || $p_bulan > 4)) $p_bulan = null;
 
+    // Validasi tambahan: jika jenis='term', pastikan kelas adalah kelas global
+    if ($p_jenis === 'term') {
+        $p_kelas_row = db_row('SELECT nama_kelas FROM kelas WHERE id=:id', [':id' => $p_kelas]);
+        $p_kelas_name = $p_kelas_row['nama_kelas'] ?? '';
+        if (stripos($p_kelas_name, 'global') === false) {
+            $p_jenis = 'bulanan';
+            $p_bulan = null;
+        }
+    }
+
     // â”€â”€ VALIDASI OTORISASI: pastikan guru ini ditugaskan di mapel+kelas tersebut â”€â”€
     if (!in_array($role, ['admin', 'super_admin'])) {
         $penugasan_valid = false;
@@ -358,6 +368,24 @@ if (in_array($role, ['admin','super_admin','kepala_sekolah'])) {
     );
 }
 
+// Tentukan apakah kelas yang dipilih adalah kelas global
+$selected_kelas_name = '';
+if ($kelas_id) {
+    foreach ($kelas_list as $kl) {
+        if ((int)$kl['id'] === $kelas_id) {
+            $selected_kelas_name = $kl['nama_kelas'] ?? '';
+            break;
+        }
+    }
+}
+$is_selected_global = stripos($selected_kelas_name, 'global') !== false;
+
+// Jika jenis adalah 'term' tetapi kelas yang dipilih BUKAN kelas global, kembalikan ke 'bulanan'
+if ($jenis === 'term' && (!$kelas_id || !$is_selected_global)) {
+    $jenis = 'bulanan';
+    $bulan = 0;
+}
+
 // Mapel sesuai kelas & hak akses
 // Logika is_semester:
 //   jenis = semester â†’ tampilkan HANYA mapel is_semester=1 (khusus semester/SAS)
@@ -605,6 +633,7 @@ $ready = $kelas_id && $mapel_id && $ta_id;
                         <label class="form-label">Jenis</label>
                         <select name="jenis" class="form-control" onchange="this.form.submit()">
                             <?php foreach ($jenis_opts as $jk => $jv): ?>
+                            <?php if ($jk === 'term' && !$is_selected_global) continue; ?>
                             <option value="<?= $jk ?>" <?= $jenis===$jk?'selected':'' ?>><?= $jv ?></option>
                             <?php endforeach; ?>
                         </select>
