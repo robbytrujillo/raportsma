@@ -50,7 +50,7 @@ try {
 </head>
 <body class="bg-gradient-to-br from-indigo-50 via-purple-50/60 to-pink-50/40 min-h-screen py-0 md:py-8 flex justify-center text-slate-800">
 
-    <div class="w-full max-w-md bg-white/70 backdrop-blur-xl md:rounded-3xl md:shadow-2xl md:border border-white/80 min-h-screen md:min-h-[85vh] flex flex-col relative overflow-hidden pb-24">
+    <div class="w-full max-w-md bg-white/70 backdrop-blur-xl md:rounded-3xl md:shadow-2xl md:border border-white/80 h-screen md:h-[88vh] flex flex-col relative overflow-hidden">
 
         <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-100 px-6 py-4 flex justify-between items-center">
             <div>
@@ -62,7 +62,7 @@ try {
             </div>
         </header>
 
-        <main class="p-5 space-y-4 flex-1">
+        <main class="p-5 space-y-4 flex-1 overflow-y-auto pb-8">
             <!-- Stats Grid -->
             <div class="grid grid-cols-3 gap-3">
                 <div class="p-4 bg-white/90 rounded-2xl border border-slate-100 shadow-sm text-center">
@@ -113,7 +113,7 @@ try {
 
         <nav class="absolute bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-100 py-3 px-6 flex justify-around items-center z-40 rounded-t-3xl shadow-lg">
             <a href="dashboard.php" class="flex flex-col items-center text-indigo-900 text-xs font-bold">🏠 Dashboard</a>
-            <a href="../security/scanner.php" class="flex flex-col items-center text-slate-400 text-xs font-medium">📷 Scanner</a>
+            <a href="../officer/scanner.php" class="flex flex-col items-center text-slate-400 text-xs font-medium">📷 Scanner</a>
             <a href="../auth/login.php" class="flex flex-col items-center text-slate-400 text-xs font-medium">🚪 Keluar</a>
         </nav>
 

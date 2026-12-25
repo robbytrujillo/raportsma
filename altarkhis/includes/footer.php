@@ -15,8 +15,8 @@ $current_role = $current_role ?? 'orangtua';
         <?php elseif ($current_role === 'musyrif'): ?>
             <a href="../musyrif/approval.php" class="flex flex-col items-center text-indigo-900 text-xs font-bold"><span>⏳</span> Approval</a>
             <a href="../auth/login.php" class="flex flex-col items-center text-slate-400 hover:text-indigo-900 text-xs font-medium"><span>🚪</span> Keluar</a>
-        <?php elseif ($current_role === 'security'): ?>
-            <a href="../security/scanner.php" class="flex flex-col items-center text-indigo-900 text-xs font-bold"><span>📷</span> Scanner</a>
+        <?php elseif (in_array($current_role, ['security', 'piket', 'guru', 'wali_kelas', 'mudaris', 'wali_asrama'])): ?>
+            <a href="../officer/scanner.php" class="flex flex-col items-center text-indigo-900 text-xs font-bold"><span>📷</span> Scanner</a>
             <a href="../auth/login.php" class="flex flex-col items-center text-slate-400 hover:text-indigo-900 text-xs font-medium"><span>🚪</span> Keluar</a>
         <?php endif; ?>
     </nav>

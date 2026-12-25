@@ -88,6 +88,25 @@ class AltarkhisDB {
                 FOREIGN KEY (`perizinan_id`) REFERENCES `altarkhis_perizinan`(`id`) ON DELETE CASCADE
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         ");
+        // 4. Tabel Pengaturan Sistem (Geofencing & Koordinat)
+        $this->pdo->exec("
+            CREATE TABLE IF NOT EXISTS `altarkhis_settings` (
+                `setting_key` VARCHAR(50) PRIMARY KEY,
+                `setting_value` VARCHAR(255) NOT NULL,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+
+        $defaults = [
+            'geofence_enabled' => '0',
+            'school_lat'       => '-6.373500',
+            'school_lng'       => '106.893500',
+            'school_radius'    => '250'
+        ];
+        $stmt_set = $this->pdo->prepare("INSERT IGNORE INTO `altarkhis_settings` (`setting_key`, `setting_value`) VALUES (?, ?)");
+        foreach ($defaults as $k => $v) {
+            $stmt_set->execute([$k, $v]);
+        }
     }
 
     public static function getInstance() {

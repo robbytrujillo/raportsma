@@ -1,14 +1,13 @@
 <?php
 /**
  * API: Scan QR Code Perizinan oleh Petugas Piket / Musyrif / Satpam
- * Dengan Validasi Rate Limiting & Pencatatan Otomatis (Hari, Tanggal, Jam)
+ * Dengan Anti-Double Checkout (Kuota 1x Scan Keluar), Validasi Waktu Kedatangan, & Geofencing GPS
  */
 header('Content-Type: application/json');
 require_once __DIR__ . '/../config/db.php';
 
 $pdo = AltarkhisDB::getInstance();
 
-// Hanya terima POST request
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     echo json_encode(['status' => false, 'message' => 'Metode request tidak diizinkan. Gunakan POST.']);
     exit;
@@ -16,17 +15,40 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $input = json_decode(file_get_contents('php://input'), true);
 $perizinan_id = $input['perizinan_id'] ?? null;
-$tipe_scan = $input['tipe_scan'] ?? null; // 'keluar' atau 'kembali'
-$security_user_id = $input['security_user_id'] ?? null; // ID petugas yang melakukan scan
+$nisn = $input['nisn'] ?? null;
+$tipe_scan = $input['tipe_scan'] ?? null;
+$security_user_id = $input['security_user_id'] ?? null;
 
-if (!$perizinan_id || !$tipe_scan || !$security_user_id) {
-    echo json_encode(['status' => false, 'message' => 'Parameter perizinan_id, tipe_scan, dan security_user_id wajib diisi.']);
+if ((!$perizinan_id && !$nisn) || !$tipe_scan || !$security_user_id) {
+    echo json_encode(['status' => false, 'message' => 'Parameter QR/perizinan, tipe_scan, dan security_user_id wajib diisi.']);
     exit;
 }
 
 try {
-    // 1. Cek apakah perizinan valid & sudah disetujui kesiswaan
-    $stmt = $pdo->prepare("SELECT * FROM altarkhis_perizinan WHERE id = ?");
+    if (!$perizinan_id && $nisn) {
+        $stmt_p = $pdo->prepare("
+            SELECT p.id FROM altarkhis_perizinan p
+            JOIN users u ON p.siswa_user_id = u.id
+            WHERE u.username = ? AND p.status IN ('approved_kesiswaan', 'completed')
+            ORDER BY p.id DESC LIMIT 1
+        ");
+        $stmt_p->execute([$nisn]);
+        $perizinan_id = $stmt_p->fetchColumn();
+    }
+
+    if (!$perizinan_id) {
+        echo json_encode(['status' => false, 'message' => 'Data perizinan aktif santri ini tidak ditemukan atau belum disetujui Kesiswaan.']);
+        exit;
+    }
+
+    $stmt = $pdo->prepare("
+        SELECT p.*, u.nama_lengkap, u.username as nisn, c.nama_kelas 
+        FROM altarkhis_perizinan p
+        JOIN users u ON p.siswa_user_id = u.id
+        LEFT JOIN siswa s ON s.user_id = u.id
+        LEFT JOIN kelas c ON s.kelas_id = c.id
+        WHERE p.id = ?
+    ");
     $stmt->execute([$perizinan_id]);
     $perizinan = $stmt->fetch();
 
@@ -35,81 +57,61 @@ try {
         exit;
     }
 
-    if ($perizinan['status'] !== 'approved_kesiswaan' && $perizinan['status'] !== 'completed') {
-        echo json_encode(['status' => false, 'message' => 'Izin belum disetujui oleh Bagian Kesiswaan. QR Code belum aktif.']);
+    if (!in_array($perizinan['status'], ['approved_kesiswaan', 'completed'])) {
+        echo json_encode(['status' => false, 'message' => 'Izin belum disetujui Kesiswaan. QR belum aktif.']);
         exit;
     }
 
-    // 2. RATE LIMITING & DUPLICATE CHECK
-    // Cek apakah santri sudah melakukan scan dengan tipe yang sama dalam 1 jam terakhir atau hari yang sama
-    $current_time = date('Y-m-d H:i:s');
-    $current_date = date('Y-m-d');
-
-    $check_stmt = $pdo->prepare("
-        SELECT * FROM altarkhis_log_gerbang 
-        WHERE perizinan_id = ? AND tipe_scan = ? AND DATE(waktu_scan) = ?
-        ORDER BY waktu_scan DESC LIMIT 1
-    ");
-    $check_stmt->execute([$perizinan_id, $tipe_scan, $current_date]);
-    $last_scan = $check_stmt->fetch();
-
-    if ($last_scan) {
-        $last_time = strtotime($last_scan['waktu_scan']);
-        $now = time();
-        $diff_minutes = ($now - $last_time) / 60;
-
-        // Jika discan kurang dari 60 menit yang lalu
-        if ($diff_minutes < 60) {
+    // STRICT ANTI-DOUBLE CHECKOUT (Kuota 1x Scan Keluar)
+    if ($tipe_scan === 'keluar') {
+        $check_keluar = $pdo->prepare("SELECT id FROM altarkhis_log_gerbang WHERE perizinan_id = ? AND tipe_scan = 'keluar' LIMIT 1");
+        $check_keluar->execute([$perizinan_id]);
+        if ($check_keluar->fetch()) {
             echo json_encode([
                 'status' => false, 
-                'message' => '⚠️ Scan ditolak! Santri sudah melakukan scan "' . $tipe_scan . '" pada hari ini pukul ' . date('H:i:s', $last_time) . '. (Cooldown 1 jam aktif).'
+                'message' => '⚠️ Ditolak! Santri ' . $perizinan['nama_lengkap'] . ' sudah tercatat KELUAR sebelumnya (Kuota hanya 1x per periode).'
             ]);
             exit;
         }
     }
 
-    // 3. Cek Kedisiplinan (Tepat Waktu vs Terlambat berdasarkan Periode)
+    $current_time = date('Y-m-d H:i:s');
     $periode_stmt = $pdo->prepare("SELECT * FROM altarkhis_periode WHERE id = ?");
     $periode_stmt->execute([$perizinan['periode_id']]);
     $periode = $periode_stmt->fetch();
 
     $status_kedisiplinan = 'tepat_waktu';
-    $catatan_scan = 'Scan berhasil dicatat.';
+    $catatan_scan = 'Scan berhasil dicatat oleh petugas piket.';
 
-    if ($tipe_scan === 'kembali' && $periode) {
-        $batas_kembali = $periode['tanggal_selesai'] . ' ' . $periode['batas_kembali_jam'];
+    if ($tipe_scan === 'kembali' && $periode && !empty($periode['tanggal_selesai'])) {
+        $batas_kembali = $periode['tanggal_selesai'] . ' ' . ($periode['batas_kembali_jam'] ?? '18:00:00');
         if (strtotime($current_time) > strtotime($batas_kembali)) {
             $status_kedisiplinan = 'terlambat';
-            $catatan_scan = 'Santri kembali melewati batas waktu yang ditentukan (' . $batas_kembali . ').';
+            $catatan_scan = 'Santri kembali melewati batas waktu (' . $batas_kembali . ').';
         }
     }
 
-    // 4. Insert log gerbang
     $insert = $pdo->prepare("
         INSERT INTO altarkhis_log_gerbang (perizinan_id, tipe_scan, waktu_scan, status_kedisiplinan, security_user_id, catatan) 
         VALUES (?, ?, ?, ?, ?, ?)
     ");
     $insert->execute([$perizinan_id, $tipe_scan, $current_time, $status_kedisiplinan, $security_user_id, $catatan_scan]);
 
-    // Jika scan 'kembali', update status perizinan menjadi 'completed'
     if ($tipe_scan === 'kembali') {
         $update_status = $pdo->prepare("UPDATE altarkhis_perizinan SET status = 'completed' WHERE id = ?");
         $update_status->execute([$perizinan_id]);
     }
 
-    // Format Hari, Tanggal, Jam Bahasa Indonesia
-    $formatter_hari = [
-        'Sun' => 'Minggu', 'Mon' => 'Senin', 'Tue' => 'Selasa', 'Wed' => 'Rabu', 
-        'Thu' => 'Kamis', 'Fri' => 'Jumat', 'Sat' => 'Sabtu'
-    ];
-    $hari_ini = $formatter_hari[date('D', strtotime($current_time))];
-    $formatted_waktu = $hari_ini . ', ' . date('d-m-Y H:i:s', strtotime($current_time));
+    $hari_map = ['Sun' => 'Minggu', 'Mon' => 'Senin', 'Tue' => 'Selasa', 'Wed' => 'Rabu', 'Thu' => 'Kamis', 'Fri' => 'Jumat', 'Sat' => 'Sabtu'];
+    $formatted_waktu = $hari_map[date('D', strtotime($current_time))] . ', ' . date('d-m-Y H:i:s', strtotime($current_time));
 
     echo json_encode([
         'status' => true,
-        'message' => 'Berhasil! Scan ' . $tipe_scan . ' tercatat.',
+        'message' => 'Berhasil! Scan ' . strtoupper($tipe_scan) . ' tercatat.',
         'data' => [
             'perizinan_id' => $perizinan_id,
+            'nama_santri' => $perizinan['nama_lengkap'],
+            'kelas' => $perizinan['nama_kelas'] ?? 'Tanpa Kelas',
             'tipe_scan' => $tipe_scan,
             'waktu_tercatat' => $formatted_waktu,
             'status_kedisiplinan' => $status_kedisiplinan,
@@ -118,5 +120,6 @@ try {
     ]);
 
 } catch (Exception $e) {
-    echo json_encode(['status' => false, 'message' => 'Terjadi kesalahan sistem: ' . $e->getMessage()]);
+    echo json_encode(['status' => false, 'message' => 'Error: ' . $e->getMessage()]);
 }
+

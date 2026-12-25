@@ -28,8 +28,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: ../orangtua/dashboard.php');
             } elseif ($user['role'] === 'musyrif') {
                 header('Location: ../musyrif/approval.php');
-            } elseif ($user['role'] === 'security') {
-                header('Location: ../security/scanner.php');
+            } elseif (in_array($user['role'], ['security', 'piket', 'guru', 'wali_kelas', 'mudaris', 'wali_asrama'])) {
+                header('Location: ../officer/scanner.php');
             } elseif (in_array($user['role'], ['admin', 'super_admin', 'kesiswaan'])) {
                 header('Location: ../kesiswaan/dashboard.php');
             } else {

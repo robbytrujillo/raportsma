@@ -47,7 +47,7 @@
         <span class="app-footer-copy">&copy; <?= date('Y') ?> <?= APP_NAME ?></span>
         <span class="app-footer-dot"></span>
         <span class="app-footer-credit">
-            BuildWith<a href="https://robbyilham.com" target="_blank" rel="noopener">Robby</a>
+            BuildWith<a href="https://robbyilham.my.id" target="_blank" rel="noopener">Robby</a>
         </span>
     </div>
 
@@ -64,8 +64,18 @@ if (!in_array($page ?? '', $_cbot_exclude)) {
 
 <style>
 /* Beri ruang di kanan bawah agar pagination/konten tidak tertutup chatbot button */
-.pagination-wrap { padding-right: 170px !important; }
-@media (max-width: 640px) { .pagination-wrap { padding-right: 16px !important; flex-direction: column; align-items: flex-start; gap: 8px; } }
+.pagination-wrap {
+    padding-right: 170px !important;
+}
+
+@media (max-width: 640px) {
+    .pagination-wrap {
+        padding-right: 16px !important;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+    }
+}
 </style>
 
 <script>
